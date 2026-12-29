@@ -1,8 +1,18 @@
 """data/pack.json으로 site/ 폴더의 정적 사이트를 만든다. 키가 필요 없다.
+
+만드는 주소. 주소마다 index.html이 따로 있고, <title>, meta description, og:title, og:image가 모두 다르다.
+  /                     index()      전국 밤 지도
+  /q/{질문 slug}/        ask_page()   GenRank.com 질문마다 한 쪽
+  /camp/{고캠핑 번호}/    camp_page()  AI가 추천한 캠핑장마다 한 쪽
+  /ground/{바닥}/        kind_page()  잔디, 파쇄석, 데크, 자갈, 맨흙
+  /basis/               basis()      계산 방법과 출처
+제목과 설명은 위 함수가 정해 head()에 넘기고, head()가 <head>에 적는다. 어떤 주소에 무엇이 적혔는지는
+만들 때마다 site/pages.json에 모아 두고, tests/test_site.py가 겹치는 것이 없는지 검사한다.
+
   python scripts/build.py              내 컴퓨터에서 보기
   SITE_URL=https://주소 python scripts/build.py   배포용(사이트맵과 공유 그림 주소에 쓴다)
 """
-import html, json, math, os, shutil, sys, urllib.parse
+import hashlib, html, json, math, os, re, shutil, sys, urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,6 +33,7 @@ GUIDE = {
     "soil": "국립공원 야영장에 많은 바닥이에요. 팩은 잘 들어가지만 비가 오면 약해지고, 겨울에는 얼어서 긴 팩이 안 들어갈 수 있어요.",
 }
 e = lambda s: html.escape(str(s))
+PAGES = []  # 만든 주소마다 제목, 설명, 공유 그림
 
 
 def hold(peg, kind):
@@ -44,6 +55,7 @@ def seen(x, text):
 def head(title, desc, base, path, extra="", og=""):
     """제목, 설명, 공유 그림은 페이지마다 다르다. og는 src/og/ 안의 그림 이름"""
     og = f"og/{og}.jpg" if og and (ROOT / "src" / "og" / f"{og}.jpg").exists() else "og/home.jpg"
+    PAGES.append({"path": "/" + path, "title": title, "description": desc, "image": og})
     canon = f'<link rel="canonical" href="{URL}/{path}"><meta property="og:url" content="{URL}/{path}"><meta property="og:image" content="{URL}/{og}">' if URL else f'<meta property="og:image" content="{base}{og}">'
     return f"""<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -52,7 +64,7 @@ def head(title, desc, base, path, extra="", og=""):
 <meta name="theme-color" content="#16211c"><link rel="icon" href="{base}icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{base}app.css">{extra}</head>"""
+<link rel="stylesheet" href="{base}app.css">{MISS}{extra}</head>"""
 
 
 def foot(base, d):
@@ -60,8 +72,18 @@ def foot(base, d):
 <p><a href="{base}basis/">버티는 바람을 어떻게 계산했나요</a> · 결과는 추정이며 안전을 보장하지 않아요. 강풍 예보가 있으면 캠핑을 미루세요.</p></footer>"""
 
 
+# 연결이 끊겨 스크립트 하나를 놓치면 화면이 반만 움직인다. 그때는 한 번만 자동으로 다시 연다
+MISS = "<script>function miss(){try{if(!sessionStorage.miss){sessionStorage.miss=1;location.reload()}}catch{}}</script>"
+
+
+def stamp(text):
+    """app.css와 스크립트 주소에 내용의 지문을 붙인다. 다시 찾아온 사람에게 예전 파일이 섞여 나오지 않게 한다"""
+    return re.sub(r'((?:href|src)=")([./]*)(app\.css|\w+\.js)"', lambda m: f'{m[1]}{m[2]}{m[3]}?v={hashlib.md5((ROOT / "src" / m[3]).read_bytes()).hexdigest()[:8]}"' + (' onerror="miss()"' if m[3].endswith(".js") else ""), text)
+
+
 def write(path, text):
     f = OUT / path
+    text = stamp(text) if path.endswith(".html") else text
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(text, encoding="utf-8", newline="\n")
 
@@ -177,7 +199,7 @@ def tent_li(x, n, q, base):
     v = hold("v", k) if k else 0
     note = "바닥 모름" if not k else "판자에 V팩은 안 박혀요" if k == "deck" else f"V팩은 약 {v}m/s까지"
     link = urllib.parse.urlencode({kk: vv for kk, vv in (("camp", x["id"]), ("ground", k), ("q", q["s"])) if vv})
-    return f"""<li data-id="{x['id']}" data-s="{'wait' if k else 'un'}"><a href="{base}?{e(link)}"><svg viewBox="0 0 100 78" aria-hidden="true">{GROUND_ART[k]}<g class="up"><path class="line" d="M50 14L6 62M50 14l44 48"/><path class="cloth" d="M50 14L20 62h60z"/><path class="shade" d="M50 14l12 48h18z"/><path class="door" d="M50 27L41 62h17z"/></g></svg><b>{e(x['n'])}</b><span class="gr">{KN[k] if k else '바닥 모름'}</span><span class="st">{note}</span></a>{seen(x, f"AI {n}번 추천")}</li>"""
+    return f"""<li data-id="{x['id']}" data-s="{'wait' if k else 'un'}"><a href="{base}?{e(link)}"><svg viewBox="0 0 100 78" aria-hidden="true">{GROUND_ART[k]}<circle class="lit" cx="50" cy="48" r="38"/><g class="up"><path class="line" d="M50 14L6 62M50 14l44 48"/><path class="cloth" d="M50 14L20 62h60z"/><path class="shade" d="M50 14l12 48h18z"/><path class="door" d="M50 27L41 62h17z"/></g></svg><b>{e(x['n'])}</b><span class="gr">{KN[k] if k else '바닥 모름'}</span><span class="st">{note}</span></a>{seen(x, f"AI {n}번 추천")}</li>"""
 
 
 def field(q, qs, d, camps, base, home=False):
@@ -187,13 +209,13 @@ def field(q, qs, d, camps, base, home=False):
     nat, loc = [o for o in qs if not o["r"]], sorted([o for o in qs if o["r"]], key=lambda o: o["t"])
     first = f"AI가 추천한 {topic(q)}," if q["r"] or not home else "AI가 추천한 캠핑장,"
     more = f'AI가 이름을 댄 {q["n"]}곳 중 고캠핑에서 확인한 텐트 캠핑장은 {len(q["c"])}곳이에요.' + (f" 그중 {len(xs)}곳을 세웠어요." if len(xs) < len(q["c"]) else "")
-    h1 = f'<h1>{e(first)}<br><select id="fnight" class="pick" aria-label="밤 고르기"><option value="0">오늘 밤</option></select> 기본 팩으로<br>몇 곳이 버틸까?</h1>'
+    h1 = '<h1><select id="fnight" class="pick" aria-label="밤 고르기"><option value="0">오늘 밤</option></select> <span id="fpname">기본 팩으로</span><br>몇 곳이 버틸까?</h1>' if home else f'<h1>{e(first)}<br><select id="fnight" class="pick" aria-label="밤 고르기"><option value="0">오늘 밤</option></select> 기본 팩으로<br>몇 곳이 버틸까?</h1>'
     swap = '<fieldset class="swap"><legend>챙긴 팩</legend><label><input type="radio" name="fpeg" value="v" checked>텐트에 딸려 온 V팩</label><label><input type="radio" name="fpeg" value="own">바닥에 맞는 팩</label></fieldset>'
     pick = f"""<label class="askq"><span>AI에게 한 질문</span><select id="fq">
 <optgroup label="전국">{''.join(map(opt, nat))}</optgroup><optgroup label="지역">{''.join(map(opt, loc))}</optgroup></select></label>"""
     tally = '<p class="tally" id="tally" role="status">캠핑장을 누르면 팩을 직접 박아 볼 수 있어요</p>'
     # 첫 화면은 전국 지도를 먼저, 질문 페이지는 그 질문의 답을 먼저 보여 준다
-    lead = f'<div class="lead">{h1}{swap}{NIGHT_MAP}</div>' if home else f'<div class="lead">{h1}{pick}{tally}{swap}</div>'
+    lead = f'<div class="lead">{h1}<p class="sub">AI가 추천한 캠핑장 {stones([x for x in camps.values() if "ai" in x])[0]}곳의 텐트 불빛이에요. 팩이 뽑히면 불이 꺼져요.</p>{NIGHT_MAP.replace("<!--팩 고르기-->", swap)}</div>' if home else f'<div class="lead">{h1}{pick}{tally}{swap}</div>'
     ask = f'<h2>AI에게 이렇게 물었다면</h2>{pick}{tally}' if home else ''
     return f"""<section class="field{' home-field' if home else ''}" id="field" data-q="{q['s']}">
 <div class="meta"><a href="{base}">팩 박기</a><a class="small" {'id="find" href="./?find=1"' if home else f'href="{base}?find=1"'}>내 캠핑장 찾기</a></div>
@@ -220,9 +242,10 @@ def night_map(d):
 
 
 NIGHT_MAP = """<div class="map" id="map"><div class="sky"><canvas role="img" aria-label="AI가 추천한 캠핑장 텐트가 밤새 버티거나 쓰러지는 전국 지도"></canvas>
-<p class="mtime"><b id="mclock">밤 9시</b><span id="mcount"></span></p>
-<ul class="key" aria-label="지도 읽는 법"><li class="k1">버팀</li><li class="k2">뽑힘</li><li class="k3">판자라 못 박음</li></ul></div>
+<p class="mtime"><b id="mclock">밤 9시</b><span id="mcount"></span></p><p class="mbig" id="mbig" aria-hidden="true"></p></div>
 <div class="mctl"><button type="button" id="mplay">밤 다시 보기</button><input type="range" id="mhour" min="0" max="9" value="0" aria-label="밤 9시부터 아침 6시까지 시각"></div>
+<!--팩 고르기-->
+<ul class="key" aria-label="지도 읽는 법"><li class="k1">버팀</li><li class="k2">뽑힘</li><li class="k3">판자라 못 박음</li><li class="k4">바람결</li></ul>
 <p class="tally" id="msay" role="status">지도를 준비하고 있어요</p>
 <div class="mcard" id="mcard" hidden></div>
 <div id="mweek" hidden><h2>어느 밤이 가장 험할까</h2><ul class="bars" id="mbars"></ul><p class="src" id="mdiff"></p></div>
@@ -282,12 +305,12 @@ def index(d, ai, qs, camps):
 </fieldset><button class="go" id="go" type="button" disabled>밤<br>보내기</button></div>
 <button class="bar" id="swing" type="button" hidden>휴대폰을 망치처럼 휘두르기</button>
 <section class="sheet" id="sheet" tabindex="-1" aria-label="결과"><h2 id="rt"></h2><p id="rp"></p><p class="warn" id="warn" hidden></p>
-<div id="cmpbox"><h3>같은 밤, 다른 팩이었다면</h3><ul class="cmp" id="cmp"></ul><p class="src">끝까지 박았을 때의 추정값, 밤 9시부터 아침 6시까지</p></div>
+<div id="cmpbox"><h3>같은 밤, 다른 팩이었다면</h3><ul class="cmp" id="cmp"></ul><p class="axis" aria-hidden="true"><span>밤 9시</span><span>12시</span><span>새벽 3시</span><span>6시</span></p><p class="src">끝까지 박았을 때의 추정값, 밤 9시부터 아침 6시까지</p></div>
 <h3>떠나기 전날 다시 보기</h3><p>예보는 바뀌어요. 떠나는 날을 고르면 전날 저녁에 이 캠핑장 바람을 다시 볼 수 있게 달력에 넣어 드려요.</p>
 <label class="trip">떠나는 날<input type="date" id="trip"></label><p class="src" id="when" role="status"></p>
 <div class="acts"><button class="main" id="ics" type="button">휴대폰 달력에 넣기</button><a id="gcal" target="_blank" rel="noopener">구글 캘린더에 넣기</a></div>
 <h3>트렁크에 실을 것</h3><ul class="list" id="list"></ul>
-<div class="acts"><button class="main" id="save" type="button">준비물 저장</button><button id="share" type="button">같이 갈 친구에게 보내기</button><button id="ask" type="button">캠핑장에 물어볼 말 복사</button><a id="call" hidden>캠핑장에 전화하기</a><button id="again" type="button">다른 팩으로 다시 박기</button></div>
+<div class="acts"><button class="main" id="save" type="button">준비물 저장</button><button id="share" type="button">이 결과를 그림으로 보내기</button><button id="ask" type="button">캠핑장에 물어볼 말 복사</button><a id="call" hidden>캠핑장에 전화하기</a><button id="again" type="button">다른 팩으로 다시 박기</button></div>
 <h3>AI는 바람과 팩을 말했을까</h3><div id="ai"></div></section></div>
 <div class="info"><noscript><p>오늘 밤 예보와 팩 박기는 자바스크립트를 켜야 볼 수 있어요. 바닥별 안내는 그대로 볼 수 있어요.</p></noscript>
 <h2>AI가 추천한 캠핑장 {kn}곳 중 {st}곳은 텐트에 딸려 온 팩이 제대로 안 박혀요</h2>
@@ -321,9 +344,12 @@ def main():
     write("camps.json", json.dumps([{**{k: v for k, v in x.items() if k not in ("ai", "addr", "tel")}, **({"c": x["ai"]["c"]} if "ai" in x else {})} for x in d["camps"]], ensure_ascii=False, separators=(",", ":")))
     write("map.json", json.dumps(night_map(d), ensure_ascii=False, separators=(",", ":")))
     shutil.copytree(ROOT / "src", OUT, dirs_exist_ok=True)
+    if (ROOT / "data" / "winds.json").exists():  # 없으면 브라우저가 Open-Meteo에서 직접 받는다
+        shutil.copy(ROOT / "data" / "winds.json", OUT / "winds.json")
     paths = ["", "basis/"] + [f"ground/{k}/" for k in KINDS] + [f"q/{q['s']}/" for q in qs] + [f"camp/{x['id']}/" for x in ai]
     if URL:
         write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>{URL}/{p}</loc><lastmod>{d['weeks'][1]}</lastmod></url>" for p in paths) + "</urlset>")
+    write("pages.json", json.dumps(PAGES, ensure_ascii=False, indent=1))
     write("robots.txt", "User-agent: *\nAllow: /\n" + (f"Sitemap: {URL}/sitemap.xml\n" if URL else ""))
     print(f"{len(paths)}쪽을 site/에 만들었습니다.")
 

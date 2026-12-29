@@ -1,4 +1,13 @@
-"""AI 답변과 고캠핑 자료를 받아 작품이 쓰는 data/pack.json을 만든다.  python scripts/collect.py"""
+"""AI 답변과 고캠핑 자료를 받아 작품이 쓰는 data/pack.json을 만든다.  python scripts/collect.py
+
+GenRank API 응답이 화면이 되기까지:
+  1. check.answers()  GET /questions/{slug}/results?week=  의 responses[]를 질문과 주마다 모은다
+  2. main()           responses[].entities[].name 을 고캠핑 캠핑장과 잇는다(linker). 몇 편에서 추천됐는지가 camp["ai"]["c"]
+  3. main()           entities[].slug 는 camp["ai"]["e"]에 남아 "GenRank.com에서 보기" 링크가 된다
+  4. questions()      질문마다 추천된 캠핑장과 횟수. 첫 화면 목록과 /q/ 페이지의 "AI n번 추천"
+  5. REAL_PEG 등       response_text에서 팩과 바람을 말한 답변을 센다. 첫 화면의 "1,271편 중 15편"
+  6. build.night_map() camp["ai"]가 있고 바닥을 아는 곳이 첫 화면 지도의 텐트가 된다
+화면에 적힌 추천 횟수와 답변 수 가운데 손으로 적은 숫자는 없다. 새 주를 받으면 모두 다시 센다."""
 import datetime as dt, json, os, re, sys
 from collections import Counter, defaultdict
 from pathlib import Path

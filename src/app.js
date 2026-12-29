@@ -48,7 +48,7 @@ function hit(power=1){
  for(let i=0;i<(calm?0:9);i++)S.bits.push({x:e.x,y:e.y,vx:(Math.random()-.5)*5,vy:-2-Math.random()*4,r:1.5+Math.random()*3,l:1});
  ready();
 }
-function entry(){return{x:W*.8,y:H*.64}}
+function entry(){return{x:W*.75,y:H*.64}}
 
 /* 진행 */
 let last=0;
@@ -93,7 +93,7 @@ function finish(){
  if(w.low<=-3&&S.site!=='deck')notes.push(`밤 기온이 영하 ${Math.abs(Math.round(w.low))}도까지 내려가요. 땅이 얼면 긴 팩이 안 들어가니 짧고 굵은 동계 팩도 챙기세요.`);
  $('#warn').hidden=!notes.length;$('#warn').textContent=notes.join(' ');
  const deck=S.site==='deck',items=[[PEG[best].n,'텐트 고리 수 + 2개'],[deck?'고리 달린 스트링':'스트링',mx>=10?'있는 대로 다':'4줄'],[deck?'장갑':'망치와 팩 뽑개','1개']];if(w.low<=-3&&!deck)items.push(['짧은 동계 팩','텐트 고리 수']);
- list(items.map(i=>[...i,false]));$('#save').textContent='준비물 저장';$('#share').textContent='같이 갈 친구에게 보내기';$('#ask').textContent='캠핑장에 물어볼 말 복사';
+ list(items.map(i=>[...i,false]));$('#save').textContent='준비물 저장';$('#share').textContent='이 결과를 그림으로 보내기';$('#ask').textContent='캠핑장에 물어볼 말 복사';
  const tel=(CAMP.tel||'').replace(/[^0-9-]/g,'');$('#call').hidden=!tel;$('#call').href='tel:'+tel;compare();$('#cmpbox').hidden=false;aiBox();trip();sheet();
 }
 function list(items){$('#list').innerHTML=items.map(i=>`<li><label><input type="checkbox"${i[2]?' checked':''}><span>${esc(i[0])}</span><b>${esc(i[1])}</b></label></li>`).join('')}
@@ -130,7 +130,16 @@ const keep=()=>{const v={mx:S.wind.length&&NIGHT!=='storm'?Math.max(...S.wind):n
 $('#save').onclick=e=>done(e.target,keep()?'이 휴대폰에 저장했어요':'저장하지 못했어요');
 $('#list').onchange=()=>{const v=store('pack-list');if(v&&v.camp.id===CAMP.id){v.items=[...document.querySelectorAll('#list label')].map(l=>[l.children[1].textContent,l.children[2].textContent,l.children[0].checked]);store('pack-list',v)}};
 async function copy(b,t){try{await navigator.clipboard.writeText(t);done(b,'복사했어요')}catch{prompt('아래 글을 길게 눌러 복사하세요',t)}}
-$('#share').onclick=async e=>{const u=location.origin+location.pathname+'?'+new URLSearchParams({camp:CAMP.id,ground:S.site||kind}),t=`${CAMP.n}, ${$('#rt').textContent}`;if(navigator.share){try{await navigator.share({title:'팩 박기',text:t,url:u})}catch{}}else copy(e.target,t+' '+u)};
+/* 결과 한 장: 방금 본 장면 위에 결과를 크게 적어 그림으로 만든다 */
+async function card(){const k=document.createElement('canvas'),q=k.getContext('2d'),F='"Black Han Sans","Malgun Gothic",sans-serif',B='"IBM Plex Sans KR","Malgun Gothic",sans-serif';k.width=1080;k.height=1350;
+ const sw=cv.width,sh=Math.min(cv.height,sw*1.02),sy=Math.max(0,Math.min(cv.height-sh,cv.height*.64-sh*.62));q.fillStyle='#0e191d';q.fillRect(0,0,1080,1350);q.drawImage(cv,0,sy,sw,sh,0,250,1080,1080*sh/sw);
+ const g=q.createLinearGradient(0,250,0,430);g.addColorStop(0,'#0e191d');g.addColorStop(1,'rgba(14,25,29,0)');q.fillStyle=g;q.fillRect(0,248,1080,184);q.fillStyle='#0e191d';q.fillRect(0,1228,1080,122);
+ const line=(t,size,y,col,f)=>{q.fillStyle=col;do q.font=`${size}px ${f}`;while(q.measureText(t).width>970&&size--);q.fillText(t,55,y)};
+ line(CAMP.n,58,105,'#efe6d2',F);line($('#rt').textContent,84,205,S.out&&S.out.ok?'#b6d98f':'#ff8a5c',F);line(`${nightName()} 최고 돌풍 ${Math.max(...S.wind)}m/s, ${KN[S.site]} 바닥에 ${PEG[S.peg].n}`,34,268,'#ffd27a',B);line('팩 박기 · 출처: GenRank.com, 고캠핑, Open-Meteo · 버티는 바람은 추정값',26,1316,'#cdd6c8',B);
+ return new File([await new Promise(r=>k.toBlob(r,'image/png'))],'pack-result.png',{type:'image/png'})}
+$('#share').onclick=async e=>{const u=location.origin+location.pathname+'?'+new URLSearchParams({camp:CAMP.id,ground:S.site||kind}),t=`${CAMP.n}, ${$('#rt').textContent}`;if(S.phase==='done'&&S.wind.length){const f=await card();if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'팩 박기',text:t+' '+u})}catch{}return}
+ if(!navigator.share){const a=document.createElement('a'),o=URL.createObjectURL(f);a.href=o;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(o),4e3);done(e.target,'그림을 저장했어요');return}}
+ if(navigator.share){try{await navigator.share({title:'팩 박기',text:t,url:u})}catch{}}else copy(e.target,t+' '+u)};
 $('#ask').onclick=e=>copy(e.target,`안녕하세요, 예약 전에 여쭤볼게요. 제가 쓸 자리 바닥이 ${KN[S.site||kind]}인가요? ${PEG[(S.site||kind)==='deck'?'d':'f'].n}을 써도 되는지, 바람을 막아 주는 자리가 있는지 궁금합니다.`);
 /* 떠나기 전날 저녁 7시, 바람을 다시 보는 일정 */
 const day=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
@@ -149,7 +158,7 @@ $('#mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'소리 켜기':'
 saved=store('pack-list');if(saved&&saved.camp&&saved.items&&(!saved.date||saved.date>=kst(-1))){const b=$('#mine'),d=saved.date;b.hidden=false;
  b.textContent=(d?`${+d.slice(5,7)}월 ${+d.slice(8)}일 `:'')+`${saved.camp.n} 준비물 보기`;
  if(d)(async()=>{const x=saved.camp,n=[0,1,2,3,4,5].find(n=>kst(n)===d);if(n===undefined)return;try{await getWinds([x])}catch{return}const w=windOn(FCS[x.id],n);if(!w)return;const now=Math.max(...w.g),was=saved.mx,pg=saved.peg,hold=pg&&saved.kind?holds(pg,saved.kind,1,w.wet):0;
-  b.innerHTML=`${esc(b.textContent)}<small>그날 밤 돌풍 ${was!=null&&was!==now?`${was}m/s에서 ${now}m/s로 ${now>was?'세졌어요':'약해졌어요'}`:`${now}m/s`}${hold?`. 챙긴 ${PEG[pg].n}으로 ${now>hold?'버티기 어려워요':'버텨요'}`:''}</small>`})();
+  b.innerHTML=`${esc(b.textContent)}<small>그날 밤 돌풍 ${was!=null&&was!==now?`${was}m/s에서 ${now}m/s로 ${now>was?'세졌어요':'약해졌어요'}`:`${now}m/s`}${hold?`. 챙긴 ${PEG[pg].n}이면 ${now>hold?'버티기 어려워요':'버텨요'}`:''}</small>`})();
  b.onclick=()=>{const v=store('pack-list'),n=[0,1,2,3,4,5].find(n=>kst(n)===v.date);if(n!==undefined){NIGHT=String(n);$('#night').value=NIGHT}view('play');setCamp(v.camp,v.kind);$('#rt').textContent='저장한 준비물';$('#rp').textContent=`${v.date?v.date+' 출발, ':''}${v.rp} 예보는 바뀌니 떠나기 전에 다시 밤을 보내 보세요.`;$('#warn').hidden=true;list(v.items);$('#cmpbox').hidden=true;aiBox();trip(v.date);const tel=(v.camp.tel||'').replace(/[^0-9-]/g,'');$('#call').hidden=!tel;$('#call').href='tel:'+tel;sheet()}}
 /* 휘두르기: https 휴대폰에서만 */
 if(isSecureContext&&'DeviceMotionEvent'in window&&matchMedia('(pointer:coarse)').matches){const b=$('#swing');b.hidden=false;let t0=0,on=false;

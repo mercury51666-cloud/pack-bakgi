@@ -1,5 +1,5 @@
 """만든 사이트를 검사한다: python tests/test_site.py"""
-import json, os, re, subprocess, sys
+import html, json, os, re, subprocess, sys
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 subprocess.run([sys.executable, str(R / "scripts/build.py")], check=True, env=dict(os.environ, SITE_URL="https://example.test/pack"), capture_output=True)
@@ -67,6 +67,18 @@ for p in pages:
     assert (S / og).is_file(), f"{p}: 공유 그림 없음 {og}"
     if p.parent.parent.name == "q":
         assert ogs.setdefault(og, p) == p, f"질문 공유 그림 겹침: {p}"
+# pages.json에 적은 제목과 설명이 실제 페이지와 같다
+listed = json.loads((S / "pages.json").read_text(encoding="utf-8"))
+assert len(listed) == len(pages) and {x["title"] for x in listed} == {html.unescape(t) for t in titles}
+# 스크립트와 스타일에는 모두 지문이 붙어 있다
+for p in pages:
+    assert not re.search(r'(?:href|src)="[./]*(?:app\.css|\w+\.js)"', p.read_text(encoding="utf-8")), f"{p}: 지문 없는 파일"
+# 예보 정리: 밤 9시부터 아침 6시까지 열 시간과 그 앞 열두 시간의 비
+from forecast import nights
+T = [f"2026-01-0{1 + h // 24}T{h % 24:02}:00" for h in range(48)]
+h = {"time": T, "wind_gusts_10m": list(range(48)), "wind_speed_10m": [3] * 48, "wind_direction_10m": [270] * 48, "temperature_2m": [1.04] * 48, "precipitation": [1] * 48}
+n = nights(h)
+assert list(n) == ["2026-01-01"] and n["2026-01-01"][:10] == list(range(21, 31)) and n["2026-01-01"][-2:] == [3, 22], n
 # 전국 밤 지도: 첫 화면에 적은 수와 지도에 세운 텐트 수가 같다
 m = json.loads((S / "map.json").read_text(encoding="utf-8"))
 known = [x for x in d["camps"] if "ai" in x and x["g"]]

@@ -6,7 +6,8 @@ a{color:inherit;text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--rope);outline-offset:3px}
 [hidden]{display:none!important}
 .app{max-width:480px;margin:0 auto;position:relative}
-.stage{position:relative;height:min(680px,calc(100svh - 96px));min-height:540px;overflow:hidden}
+.stage{position:relative;height:clamp(520px,calc(100svh - 96px),780px);overflow:hidden}
+.stage:has(~#swing:not([hidden])){height:clamp(520px,calc(100svh - 144px),780px)}
 .scene{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .scene:focus-visible{outline-offset:-5px}
 canvas{display:block;width:100%;height:100%}
@@ -17,7 +18,7 @@ canvas{display:block;width:100%;height:100%}
 .meta button{padding:0 0 0 16px;color:var(--paper);text-decoration:underline;text-underline-offset:4px}
 h1,.h1{font:400 28px/1.4 "Black Han Sans","Malgun Gothic",sans-serif}
 .pick{pointer-events:auto;font:inherit;color:var(--tent);background:none;border:0;border-bottom:3px solid var(--tent);border-radius:0;padding:0 2px;cursor:pointer;max-width:100%}
-#night,#fnight{field-sizing:content}
+#night,#fnight{field-sizing:content;text-indent:-4px}
 #camp{display:inline-block;vertical-align:bottom;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 20px)}
 h1 option,.h1 option{color:var(--ink);background:var(--paper);font:400 16px "Malgun Gothic",sans-serif}
 .night{display:none;align-items:baseline;gap:14px;font-family:"Black Han Sans","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums}
@@ -94,6 +95,7 @@ dialog::backdrop{background:#0009}
 .cmp em{font-style:normal;font-weight:700}.cmp .no em{color:#9c2d12}.cmp .ok em{color:#2f5a22}
 .cmp i{display:flex;gap:3px;margin:8px 0 4px}.cmp u{flex:1;height:12px;background:#d8cba9;text-decoration:none}
 .cmp u.on{background:#4d7a35}.cmp u.x{background:#d64a22}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:6px}
 .cmp small{font-size:14px;color:var(--soft)}.cmp .me b:after{content:" (내가 박은 팩)";font-weight:400;font-size:14px;color:var(--soft)}
 
 .play{display:none}[data-view=play] .play{display:block}[data-view=play] .field{display:none}
@@ -102,7 +104,7 @@ dialog::backdrop{background:#0009}
 .mine{display:block;width:100%;min-height:48px;margin:0 0 12px;border:2px solid var(--tent);background:#16211c99;color:var(--paper);font-weight:700;border-radius:3px;cursor:pointer;padding:6px 12px}
 .askq{display:block;margin-top:14px;font-size:14px}
 .askq select{display:block;width:100%;min-height:50px;margin-top:4px;padding:0 12px;border:0;border-radius:3px;background:var(--paper);color:var(--ink);font-size:16px;font-weight:700;cursor:pointer}
-.tally{font:400 23px/1.4 "Black Han Sans","Malgun Gothic",sans-serif;min-height:65px;margin-top:18px}
+.tally{text-wrap:balance;font:400 23px/1.4 "Black Han Sans","Malgun Gothic",sans-serif;min-height:65px;margin-top:18px}
 .tally b{font-weight:400;color:#ff8a5c}.tally button{border:0;background:none;color:var(--tent);text-decoration:underline;min-height:44px;cursor:pointer}
 .swap{display:flex;border:0;padding:0;margin-top:8px}.swap legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .swap label{position:relative;flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center;border:1.5px solid #8a978b;font-size:15px;cursor:pointer;background:#16211c99}
@@ -110,7 +112,7 @@ dialog::backdrop{background:#0009}
 .swap label:has(:checked){background:var(--rope);border-color:var(--rope);color:#1b0d06;font-weight:700}.swap label:has(:focus-visible){outline:3px solid var(--paper);outline-offset:2px}
 .tents{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:22px 14px;margin:20px 0 14px}
 .tents a{display:block;text-decoration:none;font-size:14px;line-height:1.45}
-.tents svg{display:block;width:100%;overflow:visible}
+.tents svg{display:block;width:100%;background:linear-gradient(#0c151a,#1d333a 62%,#3b4a49 80%)}.lit{fill:#ffb84a;opacity:0;filter:blur(9px);transition:opacity .5s var(--d,0ms)}[data-s=ok] .lit{opacity:.34}
 .tents b{display:block;font-size:16px;line-height:1.35;margin-top:4px}
 .tents .gr{display:block;color:#cdd6c8}.tents .st{display:block;font-weight:700;color:#ffd27a}
 .up{transform-origin:50% 62px;transform-box:view-box;transition:transform .7s cubic-bezier(.5,0,.9,.6) var(--d,0ms)}
@@ -129,23 +131,29 @@ dialog::backdrop{background:#0009}
 .tents .gl,.links .gl{display:inline-block;margin:0;padding:5px 0 7px;border:0;font-size:13px;line-height:1.45;color:#cdd6c8;text-decoration:underline;text-underline-offset:3px}
 .gl span{white-space:nowrap}
 .links .two{border-bottom:1px solid #35473d}.links .two a:first-child{border:0;padding-bottom:0}.links .two .gl{padding-bottom:12px}
-/* 전국 밤 지도 */
-.home-field{background:linear-gradient(#0b1318,#101c22 300px,#16211c 900px)}
-.home-field .swap{margin-top:14px}
-.sky{position:relative;margin:12px -20px 0;height:min(620px,150vw)}
-.sky canvas{cursor:pointer;touch-action:manipulation}
-.mtime{text-shadow:0 0 6px #0f1a20,0 0 6px #0f1a20;position:absolute;left:20px;top:8px;pointer-events:none;font-family:"Black Han Sans","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums}
-.mtime b{display:block;font-weight:400;font-size:34px;line-height:1.2}.mtime span{font-size:18px;color:#ff9a70}.mtime span b{display:inline;font-size:26px}
-.key{position:absolute;right:16px;bottom:10px;list-style:none;padding:0;font-size:13px;line-height:1.7;color:#cdd6c8;pointer-events:none}
-.key li:before{content:"";display:inline-block;width:12px;height:10px;margin-right:7px;background:#f0b93a;clip-path:polygon(50% 0,100% 100%,0 100%)}
-.key .k2:before{background:#ff7340;clip-path:polygon(90% 55%,100% 100%,0 100%)}.key .k3:before{background:#b98a5e;clip-path:inset(4px 0 3px)}
+/* 전국 밤 지도: 휴대폰 첫 화면 한 장에 제목, 지도, 시각, 팩 고르기가 모두 들어온다 */
+body.home:not([data-view=play]){background:linear-gradient(#0a1216,#0e191d 320px,#122023 640px,#16211c 900px) no-repeat var(--pine)}.home-field{background:none}
+.home-field h1{font-size:clamp(27px,8.2vw,34px);line-height:1.32}
+.sub{text-wrap:balance;font-size:15px;line-height:1.5;color:#cdd6c8;margin-top:6px}
+.sky{position:relative;margin:2px -20px 0;height:clamp(338px,calc(100svh - 312px),620px)}
+.sky canvas{mask-image:linear-gradient(transparent,#000 90px calc(100% - 50px),transparent);cursor:pointer;touch-action:manipulation}
+.mtime,.mbig{position:absolute;pointer-events:none;font-family:"Black Han Sans","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 0 8px #0e191d,0 0 8px #0e191d}
+.mtime{left:20px;top:10px}.mtime b{display:block;font-weight:400;font-size:26px;line-height:1.2}.mtime span{font-size:17px;color:#ff9a70}
+.mbig{right:20px;bottom:6px;text-align:right;font-size:17px;line-height:1.3;color:#ffd27a}.mbig b{display:block;font-weight:400;font-size:68px;line-height:.95;color:#ffc65a}
+.mbig small{display:block;font:400 14px "IBM Plex Sans KR","Malgun Gothic",sans-serif;color:#cdd6c8}
+.key{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:0 16px;margin-top:10px;font-size:13px;line-height:1.8;color:#cdd6c8}
+.key li:before{content:"";display:inline-block;width:12px;height:10px;margin-right:6px;background:#ffc65a;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.key .k2:before{background:#f0603a;clip-path:polygon(90% 45%,100% 100%,0 100%)}.key .k3:before{background:#8f7458;clip-path:inset(5px 0 2px)}.key .k4:before{background:#b4cfc4;width:16px;clip-path:inset(4px 0 4.6px)}
 .mctl{display:flex;gap:14px;align-items:center;margin-top:8px}
-.mctl button{min-height:46px;padding:0 16px;border:0;border-radius:3px;background:var(--rope);color:#1b0d06;font-weight:700;white-space:nowrap;cursor:pointer}
-.mctl input{flex:1;min-width:0;height:44px;accent-color:var(--tent);cursor:pointer}
+.mctl button{min-height:46px;min-width:112px;padding:0 14px;border:0;border-radius:3px;background:var(--paper);color:var(--ink);font-weight:700;white-space:nowrap;cursor:pointer}
+.mctl input{flex:1;min-width:0;height:44px;margin:0;cursor:pointer;appearance:none;-webkit-appearance:none;background:linear-gradient(90deg,#ffc65a var(--p,0%),#3c5049 var(--p,0%)) center/100% 4px no-repeat}
+.mctl input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#ffc65a;border:3px solid #10191a}
+.mctl input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#ffc65a;border:3px solid #10191a}
+.home-field .swap{margin-top:10px}.home-field #msay{min-height:58px;margin-top:20px}
 .tally small{display:block;font:400 15px/1.5 "IBM Plex Sans KR","Malgun Gothic",sans-serif;color:#cdd6c8;margin-top:2px}
-.mcard{border:1.5px solid #6d7b6f;border-radius:3px;padding:14px 16px;margin-top:12px;font-size:15px}
+.mcard{border-left:4px solid #ffc65a;padding:2px 0 0 16px;margin-top:18px;font-size:15px;scroll-margin:20px}.mn b{display:block;font-size:18px}.mn span{color:#cdd6c8}
 .mcard .mv{font:400 20px/1.45 "Black Han Sans","Malgun Gothic",sans-serif;color:#ffd27a;margin:2px 0 6px}
-.mcard a{display:inline-flex;min-height:44px;align-items:center;margin-right:18px;text-underline-offset:4px}.mcard .go2{font-weight:700;color:var(--tent)}.mcard .gl{font-size:14px;color:#cdd6c8}
+.mcard a{display:inline-flex;min-height:44px;align-items:center;margin-right:18px;text-underline-offset:4px}.mcard .go2{font-weight:700;background:var(--rope);color:#1b0d06;padding:0 16px;border-radius:3px;text-decoration:none;min-height:48px}.mcard .gl{font-size:14px;color:#cdd6c8}
 .field h2{font:400 22px/1.4 "Black Han Sans","Malgun Gothic",sans-serif;margin-top:30px}
 .bars{list-style:none;padding:0;display:flex;gap:6px;margin-top:10px}.bars li{flex:1;min-width:0}
 .bars button{width:100%;min-height:104px;border:0;background:none;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:pointer;font-size:13px;color:#cdd6c8}
@@ -154,6 +162,8 @@ dialog::backdrop{background:#0009}
 .mshare{width:100%;min-height:50px;margin-top:14px;border:2px solid var(--paper);border-radius:3px;background:none;font-weight:700;cursor:pointer}
 .mine small{display:block;font-weight:400;font-size:14px;color:#ffd27a}
 .old{border:1.5px solid var(--tent);padding:10px 12px;margin-bottom:12px;color:var(--paper)}
+/* 태블릿부터는 지도 양옆도 흐려지게 */
+@media(min-width:481px){.sky canvas{mask-image:linear-gradient(transparent,#000 90px calc(100% - 60px),transparent),linear-gradient(90deg,transparent,#000 60px calc(100% - 60px),transparent);mask-composite:intersect}}
 /* 넓은 화면: 지도와 목록을 나란히 */
 @media(min-width:960px){
 body:not([data-view=play]) .app:not(.page){max-width:1120px}
@@ -163,7 +173,7 @@ body:not([data-view=play]):has(.field){background:linear-gradient(#0b1318,#14232
 .field:not(.home-field) .lead{position:sticky;top:20px}
 .field h1{font-size:40px;line-height:1.3}
 .home-field .tents,.field .tents{grid-template-columns:repeat(3,1fr)}
-.sky{margin:12px 0 0;height:640px}.mtime{left:0}
+.home-field h1{font-size:44px}.sky{margin:8px 0 0;height:min(720px,calc(100svh - 270px));min-height:520px}.mtime{left:0}.mbig{right:0}.mbig b{font-size:92px}.sub{font-size:17px}
 .list-side>h2:first-child{margin-top:8px}
 body:not([data-view=play]) .app:not(.page)>.info{max-width:760px;margin:0 auto}
 }
