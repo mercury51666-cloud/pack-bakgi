@@ -1,4 +1,4 @@
-const app=$('.app'),cv=$('canvas'),c=cv.getContext('2d');
+const app=$('.app'),cv=$('.scene canvas'),c=cv.getContext('2d');
 let W=390,H=600,S={},DATA=null,CAMP=JSON.parse($('#first').textContent),FC=null,FCID=0,kind='',showAll=false,saved=null;
 const bestPeg=(site,mx,wet)=>site==='deck'?'d':holds('v',site,1,wet)>mx*1.2?'v':'f';
 function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch{return null}}
@@ -125,7 +125,7 @@ $('#night').onchange=e=>{NIGHT=e.target.value;reset();url()};
 document.querySelectorAll('[name=peg]').forEach(r=>r.onchange=reset);
 $('#again').onclick=()=>{reset();scrollTo({top:0,behavior:calm?'auto':'smooth'})};
 const done=(b,t)=>{b.textContent=t;say(t)};
-const keep=()=>{const v={camp:CAMP,kind:S.site||kind,date:$('#trip').value||null,rt:$('#rt').textContent,rp:$('#rp').textContent,items:[...document.querySelectorAll('#list label')].map(l=>[l.children[1].textContent,l.children[2].textContent,l.children[0].checked])};
+const keep=()=>{const v={mx:S.wind.length&&NIGHT!=='storm'?Math.max(...S.wind):null,peg:S.w?bestPeg(S.site,Math.max(...S.wind),S.wet):null,camp:CAMP,kind:S.site||kind,date:$('#trip').value||null,rt:$('#rt').textContent,rp:$('#rp').textContent,items:[...document.querySelectorAll('#list label')].map(l=>[l.children[1].textContent,l.children[2].textContent,l.children[0].checked])};
  saved=v;return store('pack-list',v)};
 $('#save').onclick=e=>done(e.target,keep()?'이 휴대폰에 저장했어요':'저장하지 못했어요');
 $('#list').onchange=()=>{const v=store('pack-list');if(v&&v.camp.id===CAMP.id){v.items=[...document.querySelectorAll('#list label')].map(l=>[l.children[1].textContent,l.children[2].textContent,l.children[0].checked]);store('pack-list',v)}};
@@ -148,6 +148,8 @@ $('#mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'소리 켜기':'
 /* 저장한 준비물: 다시 오면 첫 화면 맨 위에 */
 saved=store('pack-list');if(saved&&saved.camp&&saved.items&&(!saved.date||saved.date>=kst(-1))){const b=$('#mine'),d=saved.date;b.hidden=false;
  b.textContent=(d?`${+d.slice(5,7)}월 ${+d.slice(8)}일 `:'')+`${saved.camp.n} 준비물 보기`;
+ if(d)(async()=>{const x=saved.camp,n=[0,1,2,3,4,5].find(n=>kst(n)===d);if(n===undefined)return;try{await getWinds([x])}catch{return}const w=windOn(FCS[x.id],n);if(!w)return;const now=Math.max(...w.g),was=saved.mx,pg=saved.peg,hold=pg&&saved.kind?holds(pg,saved.kind,1,w.wet):0;
+  b.innerHTML=`${esc(b.textContent)}<small>그날 밤 돌풍 ${was!=null&&was!==now?`${was}m/s에서 ${now}m/s로 ${now>was?'세졌어요':'약해졌어요'}`:`${now}m/s`}${hold?`. 챙긴 ${PEG[pg].n}으로 ${now>hold?'버티기 어려워요':'버텨요'}`:''}</small>`})();
  b.onclick=()=>{const v=store('pack-list'),n=[0,1,2,3,4,5].find(n=>kst(n)===v.date);if(n!==undefined){NIGHT=String(n);$('#night').value=NIGHT}view('play');setCamp(v.camp,v.kind);$('#rt').textContent='저장한 준비물';$('#rp').textContent=`${v.date?v.date+' 출발, ':''}${v.rp} 예보는 바뀌니 떠나기 전에 다시 밤을 보내 보세요.`;$('#warn').hidden=true;list(v.items);$('#cmpbox').hidden=true;aiBox();trip(v.date);const tel=(v.camp.tel||'').replace(/[^0-9-]/g,'');$('#call').hidden=!tel;$('#call').href='tel:'+tel;sheet()}}
 /* 휘두르기: https 휴대폰에서만 */
 if(isSecureContext&&'DeviceMotionEvent'in window&&matchMedia('(pointer:coarse)').matches){const b=$('#swing');b.hidden=false;let t0=0,on=false;

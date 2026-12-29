@@ -30,6 +30,9 @@ names = [(m, f) for f in ("core", "scene", "app") for m in re.findall(r"^(?:asyn
 seen = {}
 for n, f in names:
     assert seen.setdefault(n, f) == f, f"{n}: {seen[n]}.js와 {f}.js에 겹침"
+for f in ("field", "map"):  # 이 둘은 함수로 감싸 다른 스크립트와 이름이 섞이지 않게 한다
+    assert "\n(()=>{" in (R / f"src/{f}.js").read_text(encoding="utf-8"), f"{f}.js가 감싸여 있지 않음"
+assert "$('canvas')" not in "".join(f.read_text(encoding="utf-8") for f in (R / "src").glob("*.js")), "첫 화면에 그림판이 둘이라 어느 것인지 적어야 함"
 sys.path.insert(0, str(R / "scripts"))
 from collect import alias
 for name, want in {"한려해상 학동": "학동", "연곡해변 솔향기캠핑장": "솔향기", "덕유산 덕유대3 야영장": "덕유대", "고창갯벌 오토캠핑&글램핑장": "고창갯벌", "자라섬 캠핑장": "자라섬"}.items():
@@ -54,5 +57,20 @@ for x in (S / "q").iterdir():
     for li in lis:
         if "번 추천" in li:
             assert 'href="https://www.genrank.com/ko-kr/e/' in li, f"{x.name}: 추천 횟수 옆에 GenRank 링크가 없음"
+# 페이지마다 설명이 다르고, 공유 그림이 실제로 있고, 질문 페이지끼리는 그림도 다르다
+descs, ogs = {}, {}
+for p in pages:
+    t = p.read_text(encoding="utf-8")
+    ds = re.search('name="description" content="(.*?)"', t)[1]
+    og = re.search('property="og:image" content="https://example.test/pack/(.*?)"', t)[1]
+    assert descs.setdefault(ds, p) == p, f"설명 겹침: {p}, {descs[ds]}"
+    assert (S / og).is_file(), f"{p}: 공유 그림 없음 {og}"
+    if p.parent.parent.name == "q":
+        assert ogs.setdefault(og, p) == p, f"질문 공유 그림 겹침: {p}"
+# 전국 밤 지도: 첫 화면에 적은 수와 지도에 세운 텐트 수가 같다
+m = json.loads((S / "map.json").read_text(encoding="utf-8"))
+known = [x for x in d["camps"] if "ai" in x and x["g"]]
+assert len(m["c"]) == len(known) and f"{len(known)}곳 중" in (S / "index.html").read_text(encoding="utf-8"), (len(m["c"]), len(known))
+assert all(0 <= v <= 1810 for v in m["d"]) and all(c[7] for c in m["c"]), "지도 자리나 GenRank 주소가 빠짐"
 subprocess.run([sys.executable, str(R / "scripts/build.py")], check=True, capture_output=True)
 print(f"{len(pages)}쪽 모두 통과")

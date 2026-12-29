@@ -38,15 +38,17 @@ def ent(slug):
 
 def seen(x, text):
     """숫자 옆에 다는 링크: 그 숫자가 나온 GenRank.com의 캠핑장 페이지"""
-    return f'<a class="gl" href="{ent(x["ai"]["e"][0][1])}" aria-label="{e(x["n"])}, {e(text)}, GenRank.com에서 보기">{e(text)} <span>GenRank.com</span></a>'
+    return f'<a class="gl" href="{ent(x["ai"]["e"][0][1])}" aria-label="{e(x["n"])}, {e(text)}, GenRank.com에서 보기">{e(text)}, <span>GenRank.com에서 보기</span></a>'
 
 
-def head(title, desc, base, path, extra=""):
-    canon = f'<link rel="canonical" href="{URL}/{path}"><meta property="og:url" content="{URL}/{path}"><meta property="og:image" content="{URL}/og.png">' if URL else f'<meta property="og:image" content="{base}og.png">'
+def head(title, desc, base, path, extra="", og=""):
+    """제목, 설명, 공유 그림은 페이지마다 다르다. og는 src/og/ 안의 그림 이름"""
+    og = f"og/{og}.jpg" if og and (ROOT / "src" / "og" / f"{og}.jpg").exists() else "og/home.jpg"
+    canon = f'<link rel="canonical" href="{URL}/{path}"><meta property="og:url" content="{URL}/{path}"><meta property="og:image" content="{URL}/{og}">' if URL else f'<meta property="og:image" content="{base}{og}">'
     return f"""<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">{canon}
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:image:alt" content="{e(title)}"><meta property="og:site_name" content="팩 박기"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">{canon}
 <meta name="theme-color" content="#16211c"><link rel="icon" href="{base}icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -54,7 +56,7 @@ def head(title, desc, base, path, extra=""):
 
 
 def foot(base, d):
-    return f"""<footer class="foot"><p>출처: <a href="{GR}c/places-campsites">GenRank.com</a> AI 답변 {d['weeks'][0]}~{d['weeks'][1]} 주 측정, <a href="https://gocamping.or.kr/">한국관광공사 고캠핑</a> 바닥 정보, <a href="https://open-meteo.com/">Open-Meteo</a> 바람 예보(CC BY 4.0)</p>
+    return f"""<footer class="foot"><p id="old" class="old" hidden></p><p>출처: <a href="{GR}c/places-campsites">GenRank.com</a> AI 답변 {d['weeks'][0]}~{d['weeks'][1]} 주 측정, <a href="https://gocamping.or.kr/">한국관광공사 고캠핑</a> 바닥 정보, <a href="https://open-meteo.com/">Open-Meteo</a> 바람 예보(CC BY 4.0)</p>
 <p><a href="{base}basis/">버티는 바람을 어떻게 계산했나요</a> · 결과는 추정이며 안전을 보장하지 않아요. 강풍 예보가 있으면 캠핑을 미루세요.</p></footer>"""
 
 
@@ -64,10 +66,10 @@ def write(path, text):
     f.write_text(text, encoding="utf-8", newline="\n")
 
 
-def page(path, title, desc, body, d, ld=None):
+def page(path, title, desc, body, d, ld=None, og=""):
     base = "../" * path.count("/")
     extra = f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>' if ld else ""
-    write(path + "index.html", head(title, desc, base, path, extra) + f"""<body><main class="app page"><div class="info">
+    write(path + "index.html", head(title, desc, base, path, extra, og) + f"""<body><main class="app page"><div class="info">
 <div class="meta"><a href="{base or './'}">팩 박기</a></div>{body}{foot(base, d)}</div></main></body></html>""")
 
 
@@ -109,7 +111,7 @@ def camp_page(x, d):
 <h2>AI는 이곳의 바람과 팩을 말했을까</h2><p class="fact">{f"추천 답변 {a['c']}편 중 {n}편이 말했어요" if n else f"추천 답변 {a['c']}편 모두 말하지 않았어요"}</p><p class="src">이 숫자의 출처: {links}</p>{''.join(quote(q, d) for q in a['wq'])}
 {'<h2>AI가 대신 한 말</h2>' if a['q'] else ''}{''.join(quote(q, d) for q in a['q'])}"""
     ld = {"@context": "https://schema.org", "@type": "Campground", "name": x["n"], "address": x.get("addr") or x["r"], "geo": {"@type": "GeoCoordinates", "latitude": x["y"], "longitude": x["x"]}}
-    page(f"camp/{x['id']}/", f"{x['n']} 바닥과 텐트 팩 | 팩 박기", desc, body, d, ld)
+    page(f"camp/{x['id']}/", f"{x['n']} 바닥과 텐트 팩 | 팩 박기", desc, body, d, ld, f"ground-{ks[0][0]}" if ks else "")
 
 
 def kind_page(k, d, ai):
@@ -120,7 +122,7 @@ def kind_page(k, d, ai):
     body = f"""<h1>{KN[k]} 캠핑장, 어떤 팩을 챙길까</h1><p>{e(GUIDE[k])}</p>{table([k])}
 <a class="cta" href="../../?ground={k}">{KN[k]} 바닥에 팩 박아 보기</a>
 <h2>AI가 추천한 {KN[k]} 캠핑장</h2><p>고캠핑에 {KN[k]} 자리가 적힌 텐트 캠핑장은 {total:,}곳이고, 그중 {len(here)}곳을 <a href="{GR}c/places-campsites">AI가 추천</a>했어요.{" 자리가 많은 40곳이에요." if len(here) > 40 else ""}</p><ul class="links">{items}</ul>"""
-    page(f"ground/{k}/", f"{KN[k]} 캠핑장 팩 추천: {PN[peg]} | 팩 박기", f"{KN[k]} 바닥에는 {PN[peg]}. 버티는 돌풍 추정값과 {KN[k]} 자리가 있는 캠핑장을 확인하세요.", body, d)
+    page(f"ground/{k}/", f"{KN[k]} 캠핑장 팩 추천: {PN[peg]} | 팩 박기", f"{KN[k]} 바닥에는 {PN[peg]}. 버티는 돌풍 추정값과 {KN[k]} 자리가 있는 캠핑장을 확인하세요.", body, d, og=f"ground-{k}")
 
 
 def basis(d):
@@ -185,17 +187,46 @@ def field(q, qs, d, camps, base, home=False):
     nat, loc = [o for o in qs if not o["r"]], sorted([o for o in qs if o["r"]], key=lambda o: o["t"])
     first = f"AI가 추천한 {topic(q)}," if q["r"] or not home else "AI가 추천한 캠핑장,"
     more = f'AI가 이름을 댄 {q["n"]}곳 중 고캠핑에서 확인한 텐트 캠핑장은 {len(q["c"])}곳이에요.' + (f" 그중 {len(xs)}곳을 세웠어요." if len(xs) < len(q["c"]) else "")
-    return f"""<section class="field" id="field" data-q="{q['s']}">
+    h1 = f'<h1>{e(first)}<br><select id="fnight" class="pick" aria-label="밤 고르기"><option value="0">오늘 밤</option></select> 기본 팩으로<br>몇 곳이 버틸까?</h1>'
+    swap = '<fieldset class="swap"><legend>챙긴 팩</legend><label><input type="radio" name="fpeg" value="v" checked>텐트에 딸려 온 V팩</label><label><input type="radio" name="fpeg" value="own">바닥에 맞는 팩</label></fieldset>'
+    pick = f"""<label class="askq"><span>AI에게 한 질문</span><select id="fq">
+<optgroup label="전국">{''.join(map(opt, nat))}</optgroup><optgroup label="지역">{''.join(map(opt, loc))}</optgroup></select></label>"""
+    tally = '<p class="tally" id="tally" role="status">캠핑장을 누르면 팩을 직접 박아 볼 수 있어요</p>'
+    # 첫 화면은 전국 지도를 먼저, 질문 페이지는 그 질문의 답을 먼저 보여 준다
+    lead = f'<div class="lead">{h1}{swap}{NIGHT_MAP}</div>' if home else f'<div class="lead">{h1}{pick}{tally}{swap}</div>'
+    ask = f'<h2>AI에게 이렇게 물었다면</h2>{pick}{tally}' if home else ''
+    return f"""<section class="field{' home-field' if home else ''}" id="field" data-q="{q['s']}">
 <div class="meta"><a href="{base}">팩 박기</a><a class="small" {'id="find" href="./?find=1"' if home else f'href="{base}?find=1"'}>내 캠핑장 찾기</a></div>
 {'<button class="mine" id="mine" type="button" hidden></button>' if home else ''}
-<h1>{e(first)}<br><select id="fnight" class="pick" aria-label="밤 고르기"><option value="0">오늘 밤</option></select> 기본 팩으로<br>몇 곳이 버틸까?</h1>
-<label class="askq"><span>AI에게 한 질문</span><select id="fq">
-<optgroup label="전국">{''.join(map(opt, nat))}</optgroup><optgroup label="지역">{''.join(map(opt, loc))}</optgroup></select></label>
-<p class="tally" id="tally" role="status">캠핑장을 누르면 팩을 직접 박아 볼 수 있어요</p>
-<fieldset class="swap"><legend>챙긴 팩</legend><label><input type="radio" name="fpeg" value="v" checked>텐트에 딸려 온 V팩</label><label><input type="radio" name="fpeg" value="own">바닥에 맞는 팩</label></fieldset>
+{lead}
+<div class="list-side">{ask}
 <ul class="tents">{''.join(tent_li(x, n, q, base) for x, n in xs)}</ul>
-<p class="src">텐트를 누르면 그 바닥에 팩을 직접 박아 봐요. {more} <a href="{GR}q/{q['s']}">GenRank.com에서 이 질문 보기</a> ({d['weeks'][0]}~{d['weeks'][1]} 주, 답변 {q['a']}편)</p>
+<p class="src">텐트를 누르면 그 바닥에 팩을 직접 박아 봐요. {more} <a href="{GR}q/{q['s']}">GenRank.com에서 이 질문 보기</a> ({d['weeks'][0]}~{d['weeks'][1]} 주, 답변 {q['a']}편)</p></div>
 </section><script type="application/json" id="camps">{data}</script>"""
+
+
+def spot(x):
+    """위도와 경도를 가로 1000, 세로 1810짜리 지도 자리로 바꾼다"""
+    s = 1000 / (3.75 * .81)
+    return round((x["x"] - 125.9) * .81 * s), round((38.6 - x["y"]) * s)
+
+
+def night_map(d):
+    """전국 밤 지도 자료. d: 텐트 캠핑장 자리(땅 모양이 되는 점), c: AI가 추천했고 바닥을 아는 곳"""
+    inside = [x for x in d["camps"] if x["x"] < 129.7]  # 울릉도는 지도 밖
+    ai = sorted([x for x in inside if "ai" in x and x["g"]], key=lambda x: -x["ai"]["c"])
+    return {"d": [v for x in inside for v in spot(x)],
+            "c": [[x["id"], x["n"], x["r"], x["y"], x["x"], KINDS.index(known(x)[0][0]), x["ai"]["c"], x["ai"]["e"][0][1], *spot(x)] for x in ai]}
+
+
+NIGHT_MAP = """<div class="map" id="map"><div class="sky"><canvas role="img" aria-label="AI가 추천한 캠핑장 텐트가 밤새 버티거나 쓰러지는 전국 지도"></canvas>
+<p class="mtime"><b id="mclock">밤 9시</b><span id="mcount"></span></p>
+<ul class="key" aria-label="지도 읽는 법"><li class="k1">버팀</li><li class="k2">뽑힘</li><li class="k3">판자라 못 박음</li></ul></div>
+<div class="mctl"><button type="button" id="mplay">밤 다시 보기</button><input type="range" id="mhour" min="0" max="9" value="0" aria-label="밤 9시부터 아침 6시까지 시각"></div>
+<p class="tally" id="msay" role="status">지도를 준비하고 있어요</p>
+<div class="mcard" id="mcard" hidden></div>
+<div id="mweek" hidden><h2>어느 밤이 가장 험할까</h2><ul class="bars" id="mbars"></ul><p class="src" id="mdiff"></p></div>
+<button type="button" class="mshare" id="mshare">이 밤 지도를 친구에게 보내기</button></div>"""
 
 
 def rule_json(d):
@@ -222,7 +253,7 @@ def ask_page(q, qs, d, camps):
     desc = f"AI가 추천한 {tp} {len(xs)}곳의 바닥과 오늘 밤 돌풍. {fact}. 어떤 팩을 챙길지 떠나기 전에 확인하세요."
     ld = {"@context": "https://schema.org", "@type": "ItemList", "name": f"AI가 추천한 {tp}", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": x["n"]} for i, (x, _) in enumerate(xs)]}
     path = f"q/{q['s']}/"
-    write(path + "index.html", head(f"{tp} 바닥과 텐트 팩, 오늘 밤 바람 | 팩 박기", desc, base, path, f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>') + body)
+    write(path + "index.html", head(f"{tp} 바닥과 텐트 팩, 오늘 밤 바람 | 팩 박기", desc, base, path, f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>', f"q-{q['s']}") + body)
 
 
 def index(d, ai, qs, camps):
@@ -265,8 +296,8 @@ def index(d, ai, qs, camps):
 <h2>AI에게 한 질문마다</h2><ul class="links">{ask_links(qs, './')}</ul>
 <h2>바닥마다 맞는 팩</h2><ul class="links">{kinds}</ul>{foot('./', d)}</div></main>
 <dialog id="dlg" aria-label="캠핑장 찾기"><div class="find"><input id="q" type="search" placeholder="캠핑장 이름이나 시·군" aria-label="캠핑장 이름이나 시·군" autocomplete="off"><button id="close" type="button">닫기</button></div><ul id="found"></ul></dialog>
-<script type="application/json" id="rule">{rule_json(d)}</script><script type="application/json" id="first">{fj}</script><script src="core.js"></script><script src="scene.js"></script><script src="app.js"></script><script src="field.js"></script></body></html>"""
-    write("index.html", head("팩 박기: AI가 추천한 캠핑장, 오늘 밤 텐트 팩이 버틸까", desc, "./", "", f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>') + body)
+<script type="application/json" id="rule">{rule_json(d)}</script><script type="application/json" id="first">{fj}</script><script src="core.js"></script><script src="scene.js"></script><script src="app.js"></script><script src="field.js"></script><script src="map.js"></script></body></html>"""
+    write("index.html", head("팩 박기: AI가 추천한 캠핑장, 오늘 밤 텐트 팩이 버틸까", desc, "./", "", f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>', "home") + body)
 
 
 def main():
@@ -288,8 +319,8 @@ def main():
         kind_page(k, d, ai)
     basis(d)
     write("camps.json", json.dumps([{**{k: v for k, v in x.items() if k not in ("ai", "addr", "tel")}, **({"c": x["ai"]["c"]} if "ai" in x else {})} for x in d["camps"]], ensure_ascii=False, separators=(",", ":")))
-    for f in (ROOT / "src").iterdir():
-        shutil.copy(f, OUT / f.name)
+    write("map.json", json.dumps(night_map(d), ensure_ascii=False, separators=(",", ":")))
+    shutil.copytree(ROOT / "src", OUT, dirs_exist_ok=True)
     paths = ["", "basis/"] + [f"ground/{k}/" for k in KINDS] + [f"q/{q['s']}/" for q in qs] + [f"camp/{x['id']}/" for x in ai]
     if URL:
         write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>{URL}/{p}</loc><lastmod>{d['weeks'][1]}</lastmod></url>" for p in paths) + "</urlset>")

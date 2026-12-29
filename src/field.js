@@ -1,10 +1,6 @@
 /* AI가 추천한 캠핑장 마당: 오늘 밤 예보로 텐트마다 팩이 버티는지 보여 준다 */
-{const box=$('#field'),L=JSON.parse($('#camps').textContent),li=id=>box.querySelector(`[data-id="${id}"]`);
+(()=>{const box=$('#field'),L=JSON.parse($('#camps').textContent),li=id=>box.querySelector(`[data-id="${id}"]`);
 let peg='v',down=false;
-const own=k=>k==='deck'?'d':'f';
-function verdict(x,p,w){if(!x.k)return{s:'un'};const q=p==='v'?'v':own(x.k);if(!FIT[x.k][q])return{s:'no'};
- const i=w.g.findIndex(v=>v>holds(q,x.k,1,w.wet));return i<0?{s:'ok'}:{s:'out',i}}
-const nightWord=()=>NIGHT==='storm'?'강풍주의보 밤에는':$('#fnight').selectedOptions[0].textContent.replace(/ 밤$/,' 밤')+'에는';
 function paint(){let known=0,bad=0;const say=$('#tally');
  for(const x of L){const el=li(x.id),w=nightWind(FCS[x.id]),st=el.querySelector('.st');
   el.querySelector('a').href=BASE+'?'+new URLSearchParams({camp:x.id,...(x.k&&{ground:x.k}),date:nightDate(),q:box.dataset.q});
@@ -22,4 +18,5 @@ nights($('#fnight'));
 $('#fnight').onchange=e=>{NIGHT=e.target.value;if(NIGHT==='storm')down=false;paint()};
 box.querySelectorAll('[name=fpeg]').forEach(r=>r.onchange=()=>{peg=r.value;paint()});
 $('#fq').onchange=e=>location.href=BASE+'q/'+e.target.value+'/?date='+nightDate();
-if(document.body.dataset.view!=='play')get()}
+if(document.body.dataset.view!=='play')get()
+})();
