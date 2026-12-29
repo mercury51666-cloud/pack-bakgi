@@ -1,0 +1,35 @@
+# 매주 월요일 새 AI 답변을 받아 다시 만들고 GitHub Pages에 올린다.
+name: 새 주 갱신
+on:
+  schedule: [{ cron: "0 1 * * 1" }]
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: 지난주까지 받은 답변 이어 쓰기 (새 주만 받는다)
+        if: github.event_name != 'push'
+        uses: actions/cache@v4
+        with: { path: data/raw/genrank, key: "genrank-${{ github.run_id }}", restore-keys: "genrank-" }
+      - name: 자료 받기 (실패하면 저장소에 있는 지난 자료를 쓴다)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python scripts/collect.py
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          GOCAMPING_API_KEY: ${{ secrets.GOCAMPING_API_KEY }}
+      - run: python scripts/build.py
+        env: { SITE_URL: "${{ steps.pages.outputs.base_url }}" }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
