@@ -1,5 +1,5 @@
 """AI 답변과 고캠핑 자료를 받아 작품이 쓰는 data/pack.json을 만든다.  python scripts/collect.py"""
-import json, os, re, sys
+import datetime as dt, json, os, re, sys
 from collections import Counter, defaultdict
 from pathlib import Path
 import check as c
@@ -101,18 +101,40 @@ def questions(ans, asked, said, ok):
     return list(out.values())
 
 
+KEEP = ["contentId", "facltNm", "doNm", "sigunguNm", "addr1", "tel", "mapX", "mapY", "induty", "manageSttus", "lctCl", *c.BOTTOM]
+SNAP = ROOT / "data" / "gocamping.json"
+
+
+def campsites():
+    """고캠핑은 해외에 있는 GitHub 컴퓨터에서 연결되지 않을 때가 있다. 그때는 마지막으로 받아 둔 목록(data/gocamping.json)을 쓴다."""
+    try:
+        if not os.environ.get("GOCAMPING_API_KEY"):
+            raise c.Stop("GOCAMPING_API_KEY가 비어 있습니다.")
+        rows = c.cached("gocamping.json", c.campsites)
+        if len(rows) < 2000:
+            raise c.Stop(f"고캠핑 자료가 {len(rows)}곳뿐입니다.")
+    except c.Stop as e:
+        if not SNAP.exists():
+            raise
+        snap = json.loads(SNAP.read_text(encoding="utf-8"))
+        print(f"{e} {snap['date']}에 받아 둔 고캠핑 목록을 씁니다.")
+        return [dict(zip(KEEP, r)) for r in snap["rows"]]
+    rows = [{k: str(r.get(k) or "") for k in KEEP} for r in rows]
+    new = [list(r.values()) for r in rows]
+    if not SNAP.exists() or json.loads(SNAP.read_text(encoding="utf-8"))["rows"] != new:
+        SNAP.write_text(json.dumps({"date": dt.date.fromtimestamp((c.RAW / "gocamping.json").stat().st_mtime).isoformat(), "rows": new}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return rows
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     c.load_env()
-    for k in ("GENRANK_API_KEY", "GOCAMPING_API_KEY"):
-        if not os.environ.get(k):
-            raise c.Stop(f"{k}가 비어 있습니다. .env 파일에 키를 넣으세요.")
+    if not os.environ.get("GENRANK_API_KEY"):
+        raise c.Stop("GENRANK_API_KEY가 비어 있습니다. .env 파일에 키를 넣으세요.")
     ans = c.answers(4, True)
     if len(ans) < 40:
         raise c.Stop(f"답변이 {len(ans)}편뿐이라 만들지 않습니다. 이전 자료를 그대로 씁니다.")
-    rows = c.cached("gocamping.json", c.campsites)
-    if len(rows) < 2000:
-        raise c.Stop(f"고캠핑 자료가 {len(rows)}곳뿐이라 만들지 않습니다.")
+    rows = campsites()
     link = linker(rows)
     named, slugs, asked = defaultdict(dict), {}, defaultdict(Counter)  # 캠핑장 -> 답변들, 이름 -> 주소, 질문 -> 캠핑장
     said = defaultdict(set)
