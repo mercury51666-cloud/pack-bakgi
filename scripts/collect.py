@@ -127,6 +127,8 @@ def campsites():
             raise
         snap = json.loads(SNAP.read_text(encoding="utf-8"))
         print(f"{e} {snap['date']}에 받아 둔 고캠핑 목록을 씁니다.")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::notice title=고캠핑 저장본 사용::{e} {snap['date']}에 받아 둔 목록을 씁니다.")
         return [dict(zip(KEEP, r)) for r in snap["rows"]]
     rows = [{k: str(r.get(k) or "") for k in KEEP} for r in rows]
     new = [list(r.values()) for r in rows]
@@ -202,4 +204,6 @@ if __name__ == "__main__":
         main()
     except c.Stop as e:
         print("멈춤:", e)
+        if os.environ.get("GITHUB_ACTIONS"):  # 실행 기록 첫 화면에 이유를 남긴다
+            print(f"::warning title=새 답변을 받지 못해 지난 자료를 씁니다::{e}")
         sys.exit(1)

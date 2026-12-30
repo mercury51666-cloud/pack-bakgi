@@ -36,4 +36,17 @@ with tempfile.TemporaryDirectory() as t:
     n = hits["n"]; assert run("good", t).returncode == 0; assert hits["n"] - n == 2, "저장한 응답을 다시 받음"
 with tempfile.TemporaryDirectory() as t:
     r = run("bad", t); assert r.returncode == 1 and "키가 맞지" in r.stdout and "bad" not in r.stdout + r.stderr
+# 고캠핑이 연결을 받자마자 끊거나 받다가 끊겨도, 다시 해 보고 저장해 둔 목록으로 이어 간다
+import socket
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+import check, collect
+for part in (b"", b"HTTP/1.1 200 OK\r\nContent-Length: 999\r\n\r\nabc"):
+    k = socket.socket(); k.bind(("127.0.0.1", 0)); k.listen(9); tries = []
+    def drop(k=k, part=part, tries=tries):
+        while True:
+            c, _ = k.accept(); tries.append(1); c.recv(9999); c.sendall(part); c.close()
+    threading.Thread(target=drop, daemon=True).start()
+    check.GOCAMP, check.time.sleep, os.environ["GOCAMPING_API_KEY"] = f"http://127.0.0.1:{k.getsockname()[1]}", lambda s: None, "k"
+    with tempfile.TemporaryDirectory() as t:
+        check.RAW = Path(t); assert len(collect.campsites()) > 2000 and len(tries) == 4, len(tries)
 print("모두 통과")

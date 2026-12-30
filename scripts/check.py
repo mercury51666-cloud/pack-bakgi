@@ -6,7 +6,7 @@
 받은 응답은 data/raw에 저장하고, 있으면 다시 받지 않는다.
 """
 import argparse, datetime as dt, json, os, re, sys, time
-import urllib.error, urllib.parse, urllib.request
+import http.client, urllib.error, urllib.parse, urllib.request
 from collections import Counter
 from pathlib import Path
 
@@ -54,7 +54,7 @@ def fetch(url, headers, name):
             if e.code in (401, 403):
                 raise Stop(f"{name}: 키가 맞지 않거나 아직 승인되지 않았습니다 ({e.code}).")
             raise Stop(f"{name}: 오류 {e.code}")
-        except (urllib.error.URLError, TimeoutError) as e:
+        except (OSError, http.client.HTTPException) as e:  # 연결 실패, 시간 초과, 받다가 끊긴 경우 모두
             if attempt == 3:
                 raise Stop(f"{name}: 연결하지 못했습니다 ({type(e).__name__}).")
             time.sleep(3)
