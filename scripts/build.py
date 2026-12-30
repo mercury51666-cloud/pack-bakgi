@@ -209,7 +209,7 @@ def field(q, qs, d, camps, base, home=False):
     nat, loc = [o for o in qs if not o["r"]], sorted([o for o in qs if o["r"]], key=lambda o: o["t"])
     first = f"AI가 추천한 {topic(q)}," if q["r"] or not home else "AI가 추천한 캠핑장,"
     more = f'AI가 이름을 댄 {q["n"]}곳 중 고캠핑에서 확인한 텐트 캠핑장은 {len(q["c"])}곳이에요.' + (f" 그중 {len(xs)}곳을 세웠어요." if len(xs) < len(q["c"]) else "")
-    h1 = '<h1><select id="fnight" class="pick" aria-label="밤 고르기"><option value="0">오늘 밤</option></select> <span id="fpname">기본 팩으로</span><br>몇 곳이 버틸까?</h1>' if home else f'<h1>{e(first)}<br><select id="fnight" class="pick" aria-label="밤 고르기"><option value="0">오늘 밤</option></select> 기본 팩으로<br>몇 곳이 버틸까?</h1>'
+    h1 = '<h1><span class="dpick"><select id="fnight" aria-label="밤 고르기"><option value="0">오늘 밤</option></select><b class="pick" aria-hidden="true">오늘 밤</b></span> <span id="fpname" class="nw">기본 팩으로</span><br>몇 곳이 버틸까?</h1>' if home else f'<h1>{e(first)}<br><span class="dpick"><select id="fnight" aria-label="밤 고르기"><option value="0">오늘 밤</option></select><b class="pick" aria-hidden="true">오늘 밤</b></span> <span class="nw">기본 팩으로</span><br>몇 곳이 버틸까?</h1>'
     swap = '<fieldset class="swap"><legend>챙긴 팩</legend><label><input type="radio" name="fpeg" value="v" checked>텐트에 딸려 온 V팩</label><label><input type="radio" name="fpeg" value="own">바닥에 맞는 팩</label></fieldset>'
     pick = f"""<label class="askq"><span>AI에게 한 질문</span><select id="fq">
 <optgroup label="전국">{''.join(map(opt, nat))}</optgroup><optgroup label="지역">{''.join(map(opt, loc))}</optgroup></select></label>"""
@@ -294,7 +294,7 @@ def index(d, ai, qs, camps):
 <main class="app" data-phase="hammer">{field(top, qs, d, camps, './', True)}
 <div class="play"><div class="stage"><button class="scene" aria-label="망치로 팩 한 번 치기"><canvas></canvas></button>
 <div class="top"><div class="meta"><a class="back" id="back" href="./">AI 추천 목록</a><button id="mute" type="button">소리 끄기</button></div>
-<h2 class="h1"><select id="night" class="pick" aria-label="밤 고르기"><option value="0">오늘 밤</option></select><br><button id="camp" class="pick" type="button" aria-haspopup="dialog">{e(first['n'])}</button>,<br>이 팩으로 버틸까?</h2>
+<h2 class="h1"><span class="dpick"><select id="night" aria-label="밤 고르기"><option value="0">오늘 밤</option></select><b class="pick" aria-hidden="true">오늘 밤</b></span><br><button id="camp" class="pick" type="button" aria-haspopup="dialog">{e(first['n'])}</button>,<br>이 팩으로 버틸까?</h2>
 <fieldset class="ground" id="ground"><legend>고캠핑에 적힌 바닥</legend>{''.join(f'<label>{KN[k]} {n}면</label>' for k, n in ks)}</fieldset>
 <div class="night"><b id="hour">21시</b><span id="gust">돌풍</span></div></div>
 <p class="say" id="say" role="status">화면을 두드려 팩을 박으세요</p></div>

@@ -17,7 +17,9 @@ function holds(peg,site,depth,wet){const f=(FIT[site]||{})[peg];if(!f)return 0;c
 let NIGHT='0';
 const kst=n=>new Date(Date.now()+9*36e5+n*864e5).toISOString().slice(0,10);
 const nightDate=()=>NIGHT==='storm'?'storm':kst(+NIGHT);
-function nights(el){const w='일월화수목금토';el.innerHTML=[0,1,2,3,4,5].map(n=>{const d=new Date(kst(n)+'T00:00:00Z');return`<option value="${n}">${n===0?'오늘 밤':n===1?'내일 밤':`${d.getUTCMonth()+1}월 ${d.getUTCDate()}일(${w[d.getUTCDay()]}) 밤`}</option>`}).join('')+'<option value="storm">강풍주의보 밤</option>';el.value=NIGHT}
+function nights(el){const w='일월화수목금토';el.innerHTML=[0,1,2,3,4,5].map(n=>{const d=new Date(kst(n)+'T00:00:00Z');return`<option value="${n}">${n===0?'오늘 밤':n===1?'내일 밤':`${d.getUTCMonth()+1}월 ${d.getUTCDate()}일(${w[d.getUTCDay()]}) 밤`}</option>`}).join('')+'<option value="storm">강풍주의보 밤</option>';el.value=NIGHT;el.addEventListener('change',()=>named(el));named(el)}
+/* 고른 밤은 직접 글자로 쓴다. 고르는 칸은 휴대폰마다 모양이 달라 그 위에 투명하게 덮는다. 요일은 목록에서만 보인다 */
+function named(el){el.nextElementSibling.textContent=el.selectedOptions[0].textContent.replace(/\(.\)/,'')}
 {const v=new URLSearchParams(location.search).get('date');if(v==='storm')NIGHT=v;else if(v){const n=[0,1,2,3,4,5].find(n=>kst(n)===v);if(n!==undefined)NIGHT=String(n)}}
 
 /* 예보: 미리 받아 둔 winds.json(scripts/forecast.py가 6시간마다)을 먼저 쓴다.
