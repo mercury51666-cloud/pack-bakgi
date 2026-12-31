@@ -46,3 +46,7 @@ jobs:
         id: again
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+      # 올린 주소를 하나씩 열어 제목과 공유 그림까지 확인하고, 결과를 실행 화면에 남긴다
+      - name: 모든 주소가 열리는지 확인
+        run: sleep 20 && python scripts/verify.py "${{ steps.pages.outputs.base_url }}"

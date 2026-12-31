@@ -71,7 +71,7 @@ blockquote{margin:10px 0 0;font-size:16px;background:var(--tan);padding:14px 16p
 .info h2{font:400 25px/1.35 "Black Han Sans","Malgun Gothic",sans-serif;margin:40px 0 10px}
 .info h2:first-child{margin-top:0}
 .info h1{font-size:32px}.links em{display:block;font-style:normal;font-size:14px;color:var(--dim)}
-.info p+p{margin-top:12px}
+.info p+p{margin-top:12px}.page .info h1{font-size:34px;line-height:1.25}.page .info{padding-top:8px;border:0}
 .info ul{padding-left:20px}.info li{margin:6px 0}
 .links{list-style:none;padding:0!important}
 .links a{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #35473d;text-decoration:none;margin:0}
@@ -132,24 +132,49 @@ dialog::backdrop{background:#0009}
 .trip input{min-height:50px;border:2px solid var(--ink);background:#fff;padding:0 12px;border-radius:3px;font-size:16px}
 .acts button:disabled{opacity:.45;cursor:default}
 @media(max-width:340px){.tents{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.up,.line{transition:none}}
+@media(prefers-reduced-motion:reduce){.up,.line,.cut g[class]{transition:none}}
 .tally .good{color:#b6d98f}
 .tents .gl,.links .gl{display:inline-block;margin:0;padding:5px 0 7px;border:0;font-size:13px;line-height:1.45;color:#cdd6c8;text-decoration:underline;text-underline-offset:3px}
 .gl span{white-space:nowrap}
+.from{display:block;font-size:13px;color:#cdd6c8}.links .from{padding-bottom:12px}.links .from a{display:inline;padding:0;border:0;text-decoration:underline}.links .two:has(.from) .gl{padding-bottom:2px}
+.mcard .from a{min-height:32px;margin:0}
+.zero,.info .talk{list-style:none;padding:0;margin-top:14px}
+.zero li{display:flex;align-items:center;gap:12px;margin:0!important;border-bottom:1px solid #35473d}
+.zero li>a:first-child{flex:1;display:grid;grid-template-columns:3em 1fr;column-gap:8px;align-items:center;padding:12px 0;text-decoration:none}
+.zero b{font:400 21px "Black Han Sans","Malgun Gothic",sans-serif;grid-row:1/3}.zero i{display:flex;flex-wrap:wrap;gap:5px 3px}.zero u{width:12px;height:8px;background:#f0603a;clip-path:polygon(92% 0,100% 100%,0 100%)}
+.zero span{font-size:14px;color:#cdd6c8}.zero strong{color:#ff8f63}.zero .gq{font-size:13px;color:#cdd6c8;padding:12px 0}a[href^="tel:"]{white-space:nowrap}
+.dig{margin:22px -24px 0}.dig h3{font:400 21px "Black Han Sans","Malgun Gothic",sans-serif;padding:0 24px 4px}.dig svg{display:block;width:100%;background:linear-gradient(#0c151a,#22404a)}
+.dig figcaption{display:grid;grid-template-columns:1fr 1fr;background:#0f1814;padding:14px 24px 16px;gap:16px}.dig figcaption p{margin:0!important;line-height:1.35}
+.dig span{display:block;font-size:14px;color:#cdd6c8}.dig b{display:block;font:400 32px/1.25 "Black Han Sans","Malgun Gothic",sans-serif;color:#ffc65a}.dig b small{font-size:18px;margin-left:3px}.dig em{font-style:normal;font-size:14px;color:#cdd6c8}.dig .bad b{color:#ff8a5c}
+.dig+p{margin-top:12px}
+.info h1,.info h2,.field h2{text-wrap:balance}.links small{white-space:nowrap}
+.talk li{display:grid;grid-template-columns:6.2em 1fr 4.6em;gap:10px;align-items:center;margin:0!important;padding:5px 0;font-size:15px}.talk i{height:14px;background:#6d7b6f}.talk b{text-align:right;font-variant-numeric:tabular-nums}.talk .on{color:#ffd27a;font-weight:700}.talk .on i{background:var(--rope)}
 .links .two{border-bottom:1px solid #35473d}.links .two a:first-child{border:0;padding-bottom:0}.links .two .gl{padding-bottom:12px}
 /* 전국 밤 지도: 휴대폰 첫 화면 한 장에 제목, 지도, 시각, 팩 고르기가 모두 들어온다 */
 body.home:not([data-view=play]){background:linear-gradient(#0a1216,#0e191d 320px,#122023 640px,#16211c 900px) no-repeat var(--pine)}.home-field{background:none}
 .home-field h1{font-size:clamp(27px,8.2vw,34px);line-height:1.32}
 .sub{text-wrap:balance;font-size:15px;line-height:1.5;color:#cdd6c8;margin-top:6px}
-.sky{position:relative;margin:2px -20px 0;height:clamp(338px,calc(100svh - 312px),620px)}
+.sky{position:relative;margin:2px -20px 0;height:clamp(338px,calc(100svh - 500px),540px)}
 .sky canvas{mask-image:linear-gradient(transparent,#000 90px calc(100% - 50px),transparent);cursor:pointer;touch-action:manipulation}
 .mtime,.mbig{position:absolute;pointer-events:none;font-family:"Black Han Sans","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 0 8px #0e191d,0 0 8px #0e191d}
+.msnd{position:absolute;z-index:1;right:20px;top:2px;min-height:44px;border:0;background:none;padding:0;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;text-shadow:0 0 8px #0e191d}.msnd[aria-pressed=true]{color:#ffd27a}
 .mtime{left:20px;top:10px}.mtime b{display:block;font-weight:400;font-size:26px;line-height:1.2}.mtime span{font-size:17px;color:#ff9a70}
 .mbig{right:20px;bottom:6px;text-align:right;font-size:17px;line-height:1.3;color:#ffd27a}.mbig b{display:block;font-weight:400;font-size:68px;line-height:.95;color:#ffc65a}
 .mbig small{display:block;font:400 14px "IBM Plex Sans KR","Malgun Gothic",sans-serif;color:#cdd6c8}
 .key{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:0 16px;margin-top:10px;font-size:13px;line-height:1.8;color:#cdd6c8}
 .key li:before{content:"";display:inline-block;width:12px;height:10px;margin-right:6px;background:#ffc65a;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .key .k2:before{background:#f0603a;clip-path:polygon(90% 45%,100% 100%,0 100%)}.key .k3:before{background:#8f7458;clip-path:inset(5px 0 2px)}.key .k4:before{background:#b4cfc4;width:16px;clip-path:inset(4px 0 4.6px)}
+/* 지도 아래 땅: 고른 팩만 보이고, 바꾸면 위에서 내려와 박힌다 */
+.strata{margin:0 -20px}.cap{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 20px 0;font:400 18px "Black Han Sans","Malgun Gothic",sans-serif}.cap small{font:400 13px/1.5 "IBM Plex Sans KR","Malgun Gothic",sans-serif;color:#cdd6c8}
+.cuts{display:flex;gap:2px;overflow:hidden}.cuts a{flex:1 1 0;min-width:66px;text-decoration:none;font-size:14px;line-height:1.4;padding-bottom:4px}
+.cut{display:block;position:relative;height:108px;overflow:hidden;margin-bottom:8px}.cut svg{overflow:visible;position:absolute;left:50%;top:0;height:108px;width:249px;margin-left:-124px}
+.cuts b,.cuts .lim,.cuts small{display:block;padding:0 4px 0 8px}.cuts b{font-weight:700}.cuts em{font:400 20px/1.3 "Black Han Sans","Malgun Gothic",sans-serif;color:#ffc65a;white-space:nowrap}.cuts .pv.bad:not(:has(u)){font-size:16px;line-height:1.63}.cuts .bad{color:#ff8a5c}
+.cuts u{font-size:13px;text-decoration:none;margin-left:2px}.cuts small{font-size:13px;color:#cdd6c8}.cuts i{font-style:normal;white-space:nowrap}
+.cuts a:first-child b,.cuts a:first-child .lim,.cuts a:first-child small{padding-left:20px}
+.cut g[class]{transition:transform .32s cubic-bezier(.6,0,.9,.4),opacity .12s}
+.po{opacity:0}.cut .po,.field:has([value=own]:checked) .cut .pv{opacity:0;transform:translateY(-90px)}
+.field:has([value=own]:checked) .cut .po{opacity:1;transform:none}.lim .po,.field:has([value=own]:checked) .lim .pv{display:none}.field:has([value=own]:checked) .lim .po{display:inline;opacity:1}
+.none h2 small{display:block;font:700 15px/1.6 "IBM Plex Sans KR","Malgun Gothic",sans-serif;color:#cdd6c8}.none strong{font-weight:400;color:#ff8a5c;white-space:nowrap}.none p{font-size:15px;color:#cdd6c8;margin-top:8px}.none .zero{list-style:none;padding:0}
 .mctl{display:flex;gap:14px;align-items:center;margin-top:8px}
 .mctl button{min-height:46px;min-width:112px;padding:0 14px;border:0;border-radius:3px;background:var(--paper);color:var(--ink);font-weight:700;white-space:nowrap;cursor:pointer}
 .mctl input{flex:1;min-width:0;height:44px;margin:0;cursor:pointer;appearance:none;-webkit-appearance:none;background:linear-gradient(90deg,#ffc65a var(--p,0%),#3c5049 var(--p,0%)) center/100% 4px no-repeat}
@@ -157,7 +182,7 @@ body.home:not([data-view=play]){background:linear-gradient(#0a1216,#0e191d 320px
 .mctl input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#ffc65a;border:3px solid #10191a}
 .home-field .swap{margin-top:10px}.home-field #msay{min-height:58px;margin-top:20px}
 .tally small{display:block;font:400 15px/1.5 "IBM Plex Sans KR","Malgun Gothic",sans-serif;color:#cdd6c8;margin-top:2px}
-.mcard{border-left:4px solid #ffc65a;padding:2px 0 0 16px;margin-top:18px;font-size:15px;scroll-margin:20px}.mn b{display:block;font-size:18px}.mn span{color:#cdd6c8}
+.mcard{border-top:1px solid #3c5049;padding:14px 0 0;margin-top:18px;font-size:15px;scroll-margin:20px}.mn b{display:block;font-size:18px}.mn span{color:#cdd6c8}
 .mcard .mv{font:400 20px/1.45 "Black Han Sans","Malgun Gothic",sans-serif;color:#ffd27a;margin:2px 0 6px}
 .mcard a{display:inline-flex;min-height:44px;align-items:center;margin-right:18px;text-underline-offset:4px}.mcard .go2{font-weight:700;background:var(--rope);color:#1b0d06;padding:0 16px;border-radius:3px;text-decoration:none;min-height:48px}.mcard .gl{font-size:14px;color:#cdd6c8}
 .field h2{font:400 22px/1.4 "Black Han Sans","Malgun Gothic",sans-serif;margin-top:30px}
@@ -179,7 +204,7 @@ body:not([data-view=play]):has(.field){background:linear-gradient(#0b1318,#14232
 .field:not(.home-field) .lead{position:sticky;top:20px}
 .field h1{font-size:40px;line-height:1.3}
 .home-field .tents,.field .tents{grid-template-columns:repeat(3,1fr)}
-.home-field h1{font-size:44px}.sky{margin:8px 0 0;height:min(720px,calc(100svh - 270px));min-height:520px}.mtime{left:0}.mbig{right:0}.mbig b{font-size:92px}.sub{font-size:17px}
+.home-field h1{font-size:44px}.sky{margin:8px 0 0;height:min(640px,calc(100svh - 500px));min-height:400px}.strata{margin:0}.cap{padding-left:0}.msnd{right:0}.mtime{left:0}.mbig{right:0}.mbig b{font-size:92px}.sub{font-size:17px}
 .list-side>h2:first-child{margin-top:8px}
 body:not([data-view=play]) .app:not(.page)>.info{max-width:760px;margin:0 auto}
 }

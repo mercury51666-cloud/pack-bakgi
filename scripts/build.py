@@ -6,18 +6,18 @@
   /camp/{고캠핑 번호}/    camp_page()  AI가 추천한 캠핑장마다 한 쪽
   /ground/{바닥}/        kind_page()  잔디, 파쇄석, 데크, 자갈, 맨흙
   /basis/               basis()      계산 방법과 출처
-제목과 설명은 위 함수가 정해 head()에 넘기고, head()가 <head>에 적는다. 어떤 주소에 무엇이 적혔는지는
-만들 때마다 site/pages.json에 모아 두고, tests/test_site.py가 겹치는 것이 없는지 검사한다.
+제목, 설명, 공유 그림은 주소마다 meta.py가 정하고, head()가 <head>에 적는다.
 
   python scripts/build.py              내 컴퓨터에서 보기
   SITE_URL=https://주소 python scripts/build.py   배포용(사이트맵과 공유 그림 주소에 쓴다)
 """
-import hashlib, html, json, math, os, re, shutil, sys, urllib.parse
+import hashlib, html, json, math, random, re, shutil, sys, urllib.parse
 from pathlib import Path
+import meta
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site"
-URL = os.environ.get("SITE_URL", "").rstrip("/")
+URL = meta.URL
 GR = "https://www.genrank.com/ko-kr/"
 KINDS = ["turf", "gravel", "deck", "pebble", "soil"]
 KN = dict(zip(KINDS, ["잔디", "파쇄석", "데크", "자갈", "맨흙"]))
@@ -33,7 +33,6 @@ GUIDE = {
     "soil": "국립공원 야영장에 많은 바닥이에요. 팩은 잘 들어가지만 비가 오면 약해지고, 겨울에는 얼어서 긴 팩이 안 들어갈 수 있어요.",
 }
 e = lambda s: html.escape(str(s))
-PAGES = []  # 만든 주소마다 제목, 설명, 공유 그림
 
 
 def hold(peg, kind):
@@ -52,15 +51,11 @@ def seen(x, text):
     return f'<a class="gl" href="{ent(x["ai"]["e"][0][1])}" aria-label="{e(x["n"])}, {e(text)}, GenRank.com에서 보기">{e(text)}, <span>GenRank.com에서 보기</span></a>'
 
 
-def head(title, desc, base, path, extra="", og=""):
-    """제목, 설명, 공유 그림은 페이지마다 다르다. og는 src/og/ 안의 그림 이름"""
-    og = f"og/{og}.jpg" if og and (ROOT / "src" / "og" / f"{og}.jpg").exists() else "og/home.jpg"
-    PAGES.append({"path": "/" + path, "title": title, "description": desc, "image": og})
-    canon = f'<link rel="canonical" href="{URL}/{path}"><meta property="og:url" content="{URL}/{path}"><meta property="og:image" content="{URL}/{og}">' if URL else f'<meta property="og:image" content="{base}{og}">'
+def head(m, base, path, extra=""):
+    """m은 meta.py가 주소마다 따로 정한 제목, 설명, 공유 그림"""
     return f"""<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{e(title)}</title><meta name="description" content="{e(desc)}">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:image:alt" content="{e(title)}"><meta property="og:site_name" content="팩 박기"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">{canon}
+{meta.tags(m, path, base)}
 <meta name="theme-color" content="#16211c"><link rel="icon" href="{base}icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -88,10 +83,10 @@ def write(path, text):
     f.write_text(text, encoding="utf-8", newline="\n")
 
 
-def page(path, title, desc, body, d, ld=None, og=""):
+def page(path, m, body, d, ld=None):
     base = "../" * path.count("/")
     extra = f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>' if ld else ""
-    write(path + "index.html", head(title, desc, base, path, extra, og) + f"""<body><main class="app page"><div class="info">
+    write(path + "index.html", head(m, base, path, extra) + f"""<body><main class="app page"><div class="info">
 <div class="meta"><a href="{base or './'}">팩 박기</a></div>{body}{foot(base, d)}</div></main></body></html>""")
 
 
@@ -104,8 +99,82 @@ def table(kinds, counts=None):
     return f"<table><thead><tr><th>바닥</th><th>팩</th><th>버티는 돌풍(추정)</th></tr></thead><tbody>{rows}</tbody></table>"
 
 
+def stone(i):
+    """부순 돌 하나. 크기와 각이 제각각이지만 만들 때마다 같은 모양이 나오게 난수 씨앗을 고정한다"""
+    r = random.Random(i)
+    x, y = (i % 25) * 15 + r.uniform(-5, 5), 79 + i // 25 * 10 + r.uniform(-3, 3)
+    pts = " ".join(f"{x + math.cos(a) * z * 1.15:.0f},{y + math.sin(a) * z:.0f}" for a in sorted(r.uniform(0, 6.28) for _ in range(6)) for z in [r.uniform(5.5, 9.5)])
+    return f'<polygon points="{pts}" fill="{r.choice(["#b9b8ae", "#99978d", "#cbc9bd", "#86847b", "#a8a498"])}"/>'
+
+
+TOP, CM = 74, 3.6  # 단면 그림에서 땅이 시작하는 높이와 1cm의 길이
+
+
+def earth(k):
+    """땅을 자른 면. 가로 360"""
+    return {
+        "turf": '<path d="M0 74h360v126H0z" fill="#5a4029"/><path d="M0 74h360v13H0z" fill="#4d7032"/><path d="M0 74' + "".join(f"l3 -{7 + i % 3 * 3}l3 {7 + i % 3 * 3}" for i in range(60)) + 'z" fill="#7da04a"/>',
+        "soil": '<path d="M0 74h360v126H0z" fill="#6b4c31"/><path d="M0 74h360v7H0z" fill="#8d6a47"/>' + "".join(f'<circle cx="{(i * 83) % 352 + 4}" cy="{96 + (i * 37) % 96}" r="{1.5 + i % 3}" fill="#8d6a47"/>' for i in range(26)),
+        "gravel": '<path d="M0 74h360v126H0z" fill="#5a4a38"/><path d="M0 74h360v62H0z" fill="#4c4a45"/>' + "".join(stone(i) for i in range(150)),
+        "pebble": '<path d="M0 74h360v126H0z" fill="#3f3a33"/>' + "".join(f'<ellipse cx="{(i % 10) * 40 + (i // 10 % 2) * 20}" cy="{84 + i // 10 * 21}" rx="{18 - i % 3}" ry="{10 - i % 2}" fill="{["#a69f91", "#857f73", "#bdb6a7"][(i * 5 + i // 10) % 3]}"/>' for i in range(60)),
+        "deck": '<path d="M0 90h360v110H0z" fill="#141d19"/><path d="M40 90v110M320 90v110M180 90v110" stroke="#5c3f26" stroke-width="16"/>' + "".join(f'<path d="M{i * 52 - 8} 74h47v16h-47z" fill="{["#b97f49", "#a9713d", "#c58b54"][i % 3]}"/>' for i in range(8)),
+    }[k]
+
+
+def stake(k, p, x):
+    """땅에 박힌 팩과 줄. 팩 길이(V팩 18cm, 단조팩 30cm)와 들어가는 깊이(MAXD)를 같은 비율로 그린다"""
+    if k == "deck" and p == "v":  # 판자에는 안 박혀서 위에 눕는다
+        return f'<g transform="translate({x - 34} 66) rotate(84)"><path d="M-6 0h12l-2 -53-4 -12-4 12z" fill="#d5dcd7"/></g>'
+    if k == "deck":  # 판자 틈에 건다
+        x = round((x + 5) / 52) * 52 - 11
+        return f'<path d="M{x} 66L{x + 92} 0" stroke="#ea5a2f" stroke-width="3"/><circle cx="{x}" cy="62" r="8" fill="none" stroke="#e3b94f" stroke-width="5"/><path d="M{x} 70v34M{x - 10} 104h20" stroke="#e3b94f" stroke-width="5"/>'
+    sink, size = MAXD.get((k, p), 1), {"v": 18, "f": 30}[p] * CM
+    lean = 24 if sink < 1 else 12  # 돌에 걸린 V팩은 더 기운다
+    y = TOP - size * math.cos(math.radians(lean)) * (1 - sink) - (4 if sink == 1 else 0)
+    body = f'<path d="M-6 0h12l-2 {size - 12:.0f}-4 12-4-12z" fill="#d5dcd7"/><path d="M0 4v{size - 14:.0f}" stroke="#7d8983" stroke-width="2"/>' if p == "v" else f'<path d="M0 0v{size:.0f}" stroke="#c3cbc6" stroke-width="7"/><path d="M-11 0h22M0 9h11" stroke="#c3cbc6" stroke-width="7"/>'
+    return f'<path d="M{x} {y + 6:.0f}L{x + 92} 0" stroke="#ea5a2f" stroke-width="3"/><g transform="translate({x} {y:.0f}) rotate({lean})">{body}</g>'
+
+
+def dig(k, n=0):
+    """바닥 하나를 잘라 기본 V팩과 그 바닥에 맞는 팩을 나란히 박아 본 그림"""
+    own, s = "d" if k == "deck" else "f", MAXD.get((k, "v"), 1)
+    a = (PN["v"], "판자에 안 들어가요" if k == "deck" else "끝까지 들어가요" if s == 1 else "돌에 걸려 " + ("절반만" if s == .5 else "반쯤만") + " 들어가요", hold("v", k))
+    b = (PN[own], "판자 틈에 걸어요" if k == "deck" else "끝까지 들어가요", hold(own, k))
+    cell = lambda t, c: f'<p class="{c}"><span>{t[0]}</span><b>{f"약 {t[2]}<small>m/s</small>" if t[2] else "못 박음"}</b><em>{t[1]}</em></p>'
+    return f'''<figure class="dig">{f"<h3>{KN[k]} {n}면</h3>" if n else ""}<svg viewBox="0 0 360 200" role="img" aria-label="{KN[k]} 바닥 단면. {a[0]}은 {a[1]}, {b[0]}은 {b[1]}">{earth(k)}{stake(k, "v", 58)}{stake(k, own, 238)}</svg><figcaption>{cell(a, "bad" if a[2] < 8 else "")}{cell(b, "")}</figcaption></figure>'''
+
+
+def strata(ai, base="./"):
+    """첫 화면에서는 지도 아래로 이어지고, 질문 페이지에서는 그 질문의 답에 나온 캠핑장만 세는 땅. 왼쪽부터 추천 캠핑장이 많은 바닥 순서이고, 고른 팩이 실제 깊이로 박혀 있다"""
+    n = {k: sum(1 for x in ai if x["g"] and known(x)[0][0] == k) for k in KINDS}
+    out = ""
+    for k in sorted([k for k in KINDS if n[k]], key=lambda k: -n[k]):
+        own = "d" if k == "deck" else "f"
+        lim = lambda p: f"{hold(p, k)}<u>m/s</u>" if hold(p, k) else "못 박음"
+        out += f'''<a href="{base}ground/{k}/" data-k="{KINDS.index(k)}" style="flex-grow:{n[k]}"><span class="cut"><svg viewBox="0 24 360 156" aria-hidden="true"><g id="e-{k}">{earth(k)}</g><use href="#e-{k}" x="360"/><use href="#e-{k}" x="-360"/><g class="pv">{stake(k, "v", 180)}</g><g class="po">{stake(k, own, 180)}</g></svg></span><b>{KN[k]}</b><span class="lim"><em class="pv{" bad" if hold("v", k) < 8 else ""}">{lim("v")}</em><em class="po">{lim(own)}</em></span><small>{n[k]}곳</small></a>'''
+    if not out:
+        return ""
+    return f'''<div class="strata"><p class="cap">그 땅을 잘라 보면 <small>숫자는 버티는 돌풍(추정)</small></p><div class="cuts">{out}</div></div>'''
+
+
 def known(x):
     return sorted([(k, n) for k, n in zip(KINDS, x["g"] or []) if n], key=lambda t: -t[1])
+
+
+def ask_link(q):
+    """추천 횟수가 나온 GenRank.com 질문 페이지"""
+    return f'<a class="gq" href="{GR}q/{q[0]}">{e(q[1])}</a>'
+
+
+def link_asks(d):
+    """캠핑장마다 어느 질문의 답에서 추천됐는지 이어 둔다: [질문 주소, 질문, 추천 횟수], 많은 순서로 셋"""
+    asks = {}
+    for q in d["questions"]:
+        for i, n in q["c"]:
+            asks.setdefault(i, []).append([q["s"], q["t"], n])
+    for x in d["camps"]:
+        if "ai" in x:
+            x["ai"]["in"] = sorted(asks[x["id"]], key=lambda q: -q[2])[:3]
 
 
 def quote(q, d):
@@ -115,36 +184,35 @@ def quote(q, d):
 def camp_page(x, d):
     ks, a = known(x), x["ai"]
     n = a["n"]
+    best = ""
     if ks:
         best = " · ".join(f"{KN[k]} {c}면" for k, c in ks)
         lead = f"고캠핑에 적힌 {x['n']}의 바닥은 {best}이에요. 예약한 자리의 바닥에 맞는 팩을 챙기세요."
-        desc = f"{x['n']} 바닥은 {best}. 어떤 텐트 팩이 맞는지, 오늘 밤 돌풍에 버틸지 미리 박아 보세요."
-        mid = table([k for k, _ in ks], dict(ks)) + "".join(f"<p>{e(GUIDE[k])}</p>" for k, _ in ks[:2])
+        mid = "".join(dig(k, c) + f"<p>{e(GUIDE[k])}</p>" for k, c in ks)
     else:
         lead = f"고캠핑에 {x['n']}의 바닥 정보가 없어요. 예약한 자리의 바닥을 캠핑장에 물어본 뒤 직접 골라 보세요."
-        desc = f"{x['n']}에 텐트 치기 전, 바닥에 맞는 팩을 고르고 오늘 밤 돌풍에 버틸지 미리 박아 보세요."
         mid = table(KINDS)
     tel = "".join(c for c in x.get("tel", "") if c.isdigit() or c == "-")
     info = f"<p>{e(x.get('addr') or x['r'])}" + (f' · <a href="tel:{tel}">{e(tel)}</a>' if tel else "") + "</p>"
     links = "GenRank.com " + ", ".join(f'<a href="{ent(s)}">{e(nm)}</a>' for nm, s in a["e"])
     body = f"""<h1>{e(x['n'])} 바닥과 텐트 팩</h1><p>{e(lead)}</p>{info}
 <a class="cta" href="../../?camp={x['id']}">오늘 밤 바람에 팩 박아 보기</a>
-<h2>바닥별로 맞는 팩</h2>{mid}
-<h2>AI는 이곳의 바람과 팩을 말했을까</h2><p class="fact">{f"추천 답변 {a['c']}편 중 {n}편이 말했어요" if n else f"추천 답변 {a['c']}편 모두 말하지 않았어요"}</p><p class="src">이 숫자의 출처: {links}</p>{''.join(quote(q, d) for q in a['wq'])}
+<h2>{"바닥을 잘라 보면" if ks else "바닥별로 맞는 팩"}</h2><p class="src">{"아래 숫자는 버티는 돌풍 추정값이에요. " if ks else ""}<a href="../../basis/">어떻게 계산했나요</a></p>{mid}
+<h2>AI는 이곳의 바람과 팩을 말했을까</h2><p class="fact">{f"추천 답변 {a['c']}편 중 {n}편이 말했어요" if n else f"추천 답변 {a['c']}편 모두 말하지 않았어요"}</p><p class="src">이 숫자의 출처: {links}<br>추천이 나온 질문: {", ".join(f"{ask_link(q)} {q[2]}편" for q in a["in"])}</p>{''.join(quote(q, d) for q in a['wq'])}
 {'<h2>AI가 대신 한 말</h2>' if a['q'] else ''}{''.join(quote(q, d) for q in a['q'])}"""
     ld = {"@context": "https://schema.org", "@type": "Campground", "name": x["n"], "address": x.get("addr") or x["r"], "geo": {"@type": "GeoCoordinates", "latitude": x["y"], "longitude": x["x"]}}
-    page(f"camp/{x['id']}/", f"{x['n']} 바닥과 텐트 팩 | 팩 박기", desc, body, d, ld, f"ground-{ks[0][0]}" if ks else "")
+    page(f"camp/{x['id']}/", meta.camp(x["id"], x["n"], best, ks[0][0] if ks else ""), body, d, ld)
 
 
 def kind_page(k, d, ai):
     here = sorted([x for x in ai if k in dict(known(x))], key=lambda x: -dict(known(x))[k])
     total = sum(1 for x in d["camps"] if x["g"] and x["g"][KINDS.index(k)])
     peg = "d" if k == "deck" else "f"
-    items = "".join(f'<li class="two"><a href="../../camp/{x["id"]}/"><span>{e(x["n"])}</span><small>{dict(known(x))[k]}면</small></a>{seen(x, f"AI 답변 {x['ai']['c']}편에서 추천")}</li>' for x in here[:40])
-    body = f"""<h1>{KN[k]} 캠핑장, 어떤 팩을 챙길까</h1><p>{e(GUIDE[k])}</p>{table([k])}
+    items = "".join(f'<li class="two"><a href="../../camp/{x["id"]}/"><span>{e(x["n"])}</span><small>{dict(known(x))[k]}면</small></a>{seen(x, f"AI 답변 {x['ai']['c']}편에서 추천")}<span class="from">추천이 나온 질문: {ask_link(x["ai"]["in"][0])}</span></li>' for x in here[:40])
+    body = f"""<h1>{KN[k]} 캠핑장, 어떤 팩을 챙길까</h1><p>{e(GUIDE[k])}</p>{dig(k)}<p class="src">버티는 돌풍 추정값이에요. <a href="../../basis/">어떻게 계산했나요</a></p>
 <a class="cta" href="../../?ground={k}">{KN[k]} 바닥에 팩 박아 보기</a>
 <h2>AI가 추천한 {KN[k]} 캠핑장</h2><p>고캠핑에 {KN[k]} 자리가 적힌 텐트 캠핑장은 {total:,}곳이고, 그중 {len(here)}곳을 <a href="{GR}c/places-campsites">AI가 추천</a>했어요.{" 자리가 많은 40곳이에요." if len(here) > 40 else ""}</p><ul class="links">{items}</ul>"""
-    page(f"ground/{k}/", f"{KN[k]} 캠핑장 팩 추천: {PN[peg]} | 팩 박기", f"{KN[k]} 바닥에는 {PN[peg]}. 버티는 돌풍 추정값과 {KN[k]} 자리가 있는 캠핑장을 확인하세요.", body, d, og=f"ground-{k}")
+    page(f"ground/{k}/", meta.kind(k, KN[k], PN[peg]), body, d)
 
 
 def basis(d):
@@ -160,11 +228,11 @@ def basis(d):
 <li>버티는 힘은 박힌 깊이의 제곱에 비례한다고 봐요. 그래서 30cm 단조팩은 18cm V팩의 약 2.8배인 44kg으로 잡았어요.</li>
 <li>파쇄석은 흙의 80%, 자갈은 50%로 잡고, 돌 바닥에서 V팩은 절반쯤만 들어간다고 봐요.</li><li>데크팩은 40kg으로 잡았어요. 실제로는 판자 상태에 따라 달라요.</li><li>밤 9시보다 12시간 앞부터 아침까지 비가 5mm 넘게 오면(영하의 눈은 제외) 잔디와 맨흙의 힘을 70%로 낮춰요.</li></ul>{table(KINDS)}
 <h2>바람 예보</h2><p>Open-Meteo의 시간별 돌풍을 밤 9시부터 아침 6시까지 써요. 땅에서 10m 높이의 값이라 나무나 건물에 가린 자리는 더 약할 수 있어요. 강풍주의보 밤은 육지 기준(순간풍속 20m/s)에 맞춘 연습용 바람이에요.</p>
-<h2>AI 답변을 세는 방법</h2><p>GenRank.com이 {d['weeks'][0]}~{d['weeks'][1]} 주에 모은 <a href="{GR}c/places-campsites">캠핑장 추천 답변 {d['answers']:,}편</a>에서 팩을 챙기라는 말({d['peg']}편)과 바람을 조심하라는 말({d['wind']}편)을 찾아요. "시원한 강바람" 같은 말과 바람이 들어간 이름은 세지 않아요. 질문이 바람이나 팩을 묻지는 않았어요. 그래서 AI가 틀렸다는 뜻이 아니라, 묻지 않으면 거의 알려 주지 않는다는 뜻이에요.</p><ul>{qs}</ul>
+<h2>AI 답변을 세는 방법</h2><p>GenRank.com이 {d['weeks'][0]}~{d['weeks'][1]} 주에 모은 <a href="{GR}c/places-campsites">캠핑장 추천 답변 {d['answers']:,}편</a>에서 팩을 챙기라는 말({d['peg']}편)과 바람을 조심하라는 말({d['wind']}편)을 찾아요. "시원한 강바람" 같은 말과 바람이 들어간 이름은 세지 않아요. 예약, 아이, 전망, 반려견은 그 낱말이 한 번이라도 나온 답변을 셌어요. 질문이 바람이나 팩을 묻지는 않았어요. 그래서 AI가 틀렸다는 뜻이 아니라, 묻지 않으면 거의 알려 주지 않는다는 뜻이에요.</p><ul>{qs}</ul>
 <h2>돌이나 판자 자리뿐인 곳</h2><p>AI가 추천한 텐트 캠핑장 가운데 고캠핑에 바닥이 적힌 곳은 {kn}곳이고, 잔디나 맨흙 자리가 하나도 없는 곳이 {st}곳({st / kn * 100:.0f}%)이에요. 전국의 텐트 캠핑장 {al:,}곳으로 봐도 {als / al * 100:.0f}%라서, AI가 나쁜 곳을 골랐다는 뜻은 아니에요. 바닥이 적히지 않은 곳은 빼고 셌어요.</p>
 <h2>팩과 바람을 말한 답변</h2>{w or '<p>한 편도 없었어요.</p>'}
 <h2>캠핑장 연결</h2><p>이름이 같아도 다른 곳일 수 있어서, 전국 질문은 이름과 지역을 사람이 대조한 표로만 이어요. 지역 질문은 그 지역 안에서 이름이 똑같은 곳이 하나뿐일 때 잇고, 이름이 조금 다른 곳은 주소를 보고 사람이 확인했어요. 확실하지 않은 곳은 잇지 않아요.</p>"""
-    page("basis/", "팩이 버티는 바람 계산 방법 | 팩 박기", "텐트 팩이 버티는 돌풍을 추정한 방법과 근거, AI 답변을 센 방법을 공개합니다.", body, d)
+    page("basis/", meta.basis(), body, d)
 
 
 def stones(ai):
@@ -215,8 +283,8 @@ def field(q, qs, d, camps, base, home=False):
 <optgroup label="전국">{''.join(map(opt, nat))}</optgroup><optgroup label="지역">{''.join(map(opt, loc))}</optgroup></select></label>"""
     tally = '<p class="tally" id="tally" role="status">캠핑장을 누르면 팩을 직접 박아 볼 수 있어요</p>'
     # 첫 화면은 전국 지도를 먼저, 질문 페이지는 그 질문의 답을 먼저 보여 준다
-    lead = f'<div class="lead">{h1}<p class="sub">AI가 추천한 캠핑장 {stones([x for x in camps.values() if "ai" in x])[0]}곳의 텐트 불빛이에요. 팩이 뽑히면 불이 꺼져요.</p>{NIGHT_MAP.replace("<!--팩 고르기-->", swap)}</div>' if home else f'<div class="lead">{h1}{pick}{tally}{swap}</div>'
-    ask = f'<h2>AI에게 이렇게 물었다면</h2>{pick}{tally}' if home else ''
+    lead = f'<div class="lead">{h1}<p class="sub">AI가 추천한 캠핑장 {stones([x for x in camps.values() if "ai" in x])[0]}곳의 밤 돌풍 예보예요. 텐트 팩이 뽑히면 불이 꺼져요.</p>{NIGHT_MAP.replace("<!--팩 고르기-->", swap + strata([x for x in camps.values() if "ai" in x]))}</div>' if home else f'<div class="lead">{h1}{pick}{tally}{swap}{strata([camps[i] for i, _ in q["c"]], base)}</div>'
+    ask = f'{nowhere_box(qs, camps)}<h2>AI에게 이렇게 물었다면</h2>{pick}{tally}' if home else ''
     return f"""<section class="field{' home-field' if home else ''}" id="field" data-q="{q['s']}">
 <div class="meta"><a href="{base}">팩 박기</a><a class="small" {'id="find" href="./?find=1"' if home else f'href="{base}?find=1"'}>내 캠핑장 찾기</a></div>
 {'<button class="mine" id="mine" type="button" hidden></button>' if home else ''}
@@ -238,10 +306,11 @@ def night_map(d):
     inside = [x for x in d["camps"] if x["x"] < 129.7]  # 울릉도는 지도 밖
     ai = sorted([x for x in inside if "ai" in x and x["g"]], key=lambda x: -x["ai"]["c"])
     return {"d": [v for x in inside for v in spot(x)],
-            "c": [[x["id"], x["n"], x["r"], x["y"], x["x"], KINDS.index(known(x)[0][0]), x["ai"]["c"], x["ai"]["e"][0][1], *spot(x)] for x in ai]}
+            "c": [[x["id"], x["n"], x["r"], x["y"], x["x"], KINDS.index(known(x)[0][0]), x["ai"]["c"], x["ai"]["e"][0][1], *spot(x), *x["ai"]["in"][0][:2]] for x in ai]}
 
 
 NIGHT_MAP = """<div class="map" id="map"><div class="sky"><canvas role="img" aria-label="AI가 추천한 캠핑장 텐트가 밤새 버티거나 쓰러지는 전국 지도"></canvas>
+<button type="button" class="msnd" id="msnd" aria-pressed="false">이 밤을 소리로 듣기</button>
 <p class="mtime"><b id="mclock">밤 9시</b><span id="mcount"></span></p><p class="mbig" id="mbig" aria-hidden="true"></p></div>
 <div class="mctl"><button type="button" id="mplay">밤 다시 보기</button><input type="range" id="mhour" min="0" max="9" value="0" aria-label="밤 9시부터 아침 6시까지 시각"></div>
 <!--팩 고르기-->
@@ -273,10 +342,38 @@ def ask_page(q, qs, d, camps):
 <h2>AI가 추천한 {e(tp)} 바닥</h2><ul class="links">{rows}</ul>
 <h2>다른 질문</h2><ul class="links">{ask_links(qs, base, q)}</ul>{foot(base, d)}</div></main>
 <script type="application/json" id="rule">{rule_json(d)}</script><script src="{base}core.js"></script><script src="{base}field.js"></script></body></html>"""
-    desc = f"AI가 추천한 {tp} {len(xs)}곳의 바닥과 오늘 밤 돌풍. {fact}. 어떤 팩을 챙길지 떠나기 전에 확인하세요."
     ld = {"@context": "https://schema.org", "@type": "ItemList", "name": f"AI가 추천한 {tp}", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": x["n"]} for i, (x, _) in enumerate(xs)]}
     path = f"q/{q['s']}/"
-    write(path + "index.html", head(f"{tp} 바닥과 텐트 팩, 오늘 밤 바람 | 팩 박기", desc, base, path, f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>', f"q-{q['s']}") + body)
+    write(path + "index.html", head(meta.ask(q["s"], tp, len(xs), fact), base, path, f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>') + body)
+
+
+def nowhere(qs, camps):
+    """AI가 추천했고 바닥을 아는 곳이 다섯 곳 이상인데, 잔디나 맨흙 자리가 한 곳도 없는 지역의 질문"""
+    out = [(q, stones([camps[i] for i, _ in q["c"]])) for q in qs if q["r"]]
+    return sorted([(q, kn) for q, (kn, st) in out if kn == st >= 5], key=lambda t: -t[1])
+
+
+def nowhere_box(qs, camps):
+    """첫 화면에 싣는 사실. 숫자마다 그 답이 나온 GenRank.com 질문으로 잇는다"""
+    zero, out = nowhere(qs, camps), ""
+    if zero:
+        names = "·".join(q["t"].split()[0] for q, _ in zero)
+        out += f"""<section class="none"><h2><small>{names}</small>AI가 추천한 {sum(n for _, n in zero)}곳 중<br>기본 팩이 제대로 박히는 곳 <strong>0곳</strong></h2>
+<p>고캠핑에 바닥이 적힌 곳만 셌는데, 모두 돌이나 판자 자리뿐이었어요.</p>
+<ul class="zero">{''.join(f'<li><a href="./q/{q["s"]}/"><b>{e(q["t"].split()[0])}</b><i aria-hidden="true">{"<u></u>" * n}</i><span>확인한 {n}곳 중 <strong>0곳</strong></span></a>{ask_link([q["s"], "GenRank.com"])}</li>' for q, n in zero)}</ul></section>"""
+    return out
+
+
+def news(d):
+    """AI 답변이 무슨 이야기를 하는지 센 것"""
+    out, talk = "", d.get("talk")
+    if talk:
+        w = lambda n: max(n / d["answers"] * 100, .6)
+        out += f"""<h2>예약 이야기는 {talk["예약"]:,}편,<br>팩 이야기는 {d["peg"]}편</h2>
+<p>AI의 캠핑장 추천 답변 {d["answers"]:,}편에 무엇이 나오는지 셌어요.</p>
+<ul class="talk">{''.join(f'<li{" class=on" if k == "텐트 팩" else ""}><span>{e(k)}</span><i style="width:{w(n):.1f}%"></i><b>{n:,}편</b></li>' for k, n in [*sorted(talk.items(), key=lambda t: -t[1]), ("바람 주의", d["wind"]), ("텐트 팩", d["peg"])])}</ul>
+<p class="src">팩을 말한 답이 나온 질문: {", ".join(f"{ask_link([q['s'], q['t']])} {q['peg']}편" for q in sorted(d["questions"], key=lambda q: -q["peg"]) if q["peg"])}</p>"""
+    return out
 
 
 def index(d, ai, qs, camps):
@@ -287,8 +384,8 @@ def index(d, ai, qs, camps):
     # 첫 화면은 전국 질문 가운데 바닥을 아는 곳이 가장 많이 추천된 질문
     top = max([q for q in qs if not q["r"]] or qs, key=lambda q: sum(n for x, n in shown(q, camps) if x["g"]))
     kinds = "".join(f'<li><a href="ground/{k}/"><span>{KN[k]} 캠핑장</span><small>{PN["d" if k == "deck" else "f"]}</small></a></li>' for k in KINDS)
-    desc = f"AI가 추천한 캠핑장 {len(ai)}곳, 오늘 밤 바람에 텐트 팩이 버틸까요? 바닥에 팩을 직접 박아 보고, 떠나기 전에 챙길 팩을 확인하세요."
-    ld = {"@context": "https://schema.org", "@type": "WebApplication", "name": "팩 박기", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "description": desc, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}}
+    m = meta.home(len(ai))
+    ld = {"@context": "https://schema.org", "@type": "WebApplication", "name": "팩 박기", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "description": m["desc"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}}
     peg = lambda v, svg, on="": f'<label><input type="radio" name="peg" value="{v}"{on}><svg viewBox="0 0 58 26" aria-hidden="true">{svg}</svg>{PN[v]}</label>'
     body = f"""<body class="home" data-base="./" data-view="field"><script>if(/[?&](camp|ground)=/.test(location.search))document.body.dataset.view='play'</script>
 <main class="app" data-phase="hammer">{field(top, qs, d, camps, './', True)}
@@ -313,19 +410,21 @@ def index(d, ai, qs, camps):
 <div class="acts"><button class="main" id="save" type="button">준비물 저장</button><button id="share" type="button">이 결과를 그림으로 보내기</button><button id="ask" type="button">캠핑장에 물어볼 말 복사</button><a id="call" hidden>캠핑장에 전화하기</a><button id="again" type="button">다른 팩으로 다시 박기</button></div>
 <h3>AI는 바람과 팩을 말했을까</h3><div id="ai"></div></section></div>
 <div class="info"><noscript><p>오늘 밤 예보와 팩 박기는 자바스크립트를 켜야 볼 수 있어요. 바닥별 안내는 그대로 볼 수 있어요.</p></noscript>
-<h2>AI가 추천한 캠핑장 {kn}곳 중 {st}곳은 텐트에 딸려 온 팩이 제대로 안 박혀요</h2>
-<p>바닥을 확인한 {kn}곳 중 {st}곳이 돌이나 나무 판자 자리뿐이에요. 돌에는 얇은 V팩이 걸려 휘고, 판자에는 아예 안 들어가요. 그런데 <a href="{GR}c/places-campsites">AI 추천 답변 {d['answers']:,}편</a> 중 팩을 말한 답은 {d['peg']}편, 바람을 조심하라는 답은 {d['wind']}편이었어요.</p>
+{news(d)}
+<h2>전국으로 보면 {kn}곳 중 {st}곳</h2>
+<p>AI가 추천했고 바닥을 확인한 캠핑장 {kn}곳 중 {st}곳이 돌이나 나무 판자 자리뿐이에요. 텐트에 딸려 온 팩만 들고 가면 제대로 못 박아요.</p>
 <p class="src"><a href="{GR}c/places-campsites">GenRank.com</a> {d['weeks'][0]}~{d['weeks'][1]} 주 측정과 고캠핑 바닥 정보를 이어서 셌어요. <a href="basis/">어떻게 셌고 어떻게 계산했는지 보기</a></p>
 <h2>AI에게 한 질문마다</h2><ul class="links">{ask_links(qs, './')}</ul>
 <h2>바닥마다 맞는 팩</h2><ul class="links">{kinds}</ul>{foot('./', d)}</div></main>
 <dialog id="dlg" aria-label="캠핑장 찾기"><div class="find"><input id="q" type="search" placeholder="캠핑장 이름이나 시·군" aria-label="캠핑장 이름이나 시·군" autocomplete="off"><button id="close" type="button">닫기</button></div><ul id="found"></ul></dialog>
 <script type="application/json" id="rule">{rule_json(d)}</script><script type="application/json" id="first">{fj}</script><script src="core.js"></script><script src="scene.js"></script><script src="app.js"></script><script src="field.js"></script><script src="map.js"></script></body></html>"""
-    write("index.html", head("팩 박기: AI가 추천한 캠핑장, 오늘 밤 텐트 팩이 버틸까", desc, "./", "", f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>', "home") + body)
+    write("index.html", head(m, "./", "", f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>') + body)
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     d = json.loads((ROOT / "data" / "pack.json").read_text(encoding="utf-8"))
+    link_asks(d)
     ai = sorted([x for x in d["camps"] if "ai" in x], key=lambda x: -x["ai"]["c"])
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -349,7 +448,7 @@ def main():
     paths = ["", "basis/"] + [f"ground/{k}/" for k in KINDS] + [f"q/{q['s']}/" for q in qs] + [f"camp/{x['id']}/" for x in ai]
     if URL:
         write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>{URL}/{p}</loc><lastmod>{d['weeks'][1]}</lastmod></url>" for p in paths) + "</urlset>")
-    write("pages.json", json.dumps(PAGES, ensure_ascii=False, indent=1))
+    write("pages.json", json.dumps(meta.PAGES, ensure_ascii=False, indent=1))
     write("robots.txt", "User-agent: *\nAllow: /\n" + (f"Sitemap: {URL}/sitemap.xml\n" if URL else ""))
     print(f"{len(paths)}쪽을 site/에 만들었습니다.")
 

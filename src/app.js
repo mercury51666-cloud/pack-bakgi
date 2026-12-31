@@ -101,9 +101,12 @@ function sheet(){const sh=$('#sheet');sh.classList.add('on');sh.focus({preventSc
 const GR='https://www.genrank.com/ko-kr/';
 function aiBox(){const a=CAMP.ai,m=RULE.meta;let h;
  if(a){const n=a.n,Q=L=>L.map(q=>`<blockquote>${esc(q.t)}</blockquote><p class="src">${esc(m.models[q.m]||q.m)}, ${q.w} 주 측정 · 질문 <a href="${GR}q/${q.q}">${esc(q.qt)}</a></p>`).join('');
-  h=`<p class="fact">${n?`추천 답변 ${a.c}편 중 ${n}편이 말했어요`:`추천 답변 ${a.c}편 모두 말하지 않았어요`}</p><p class="src">이 숫자의 출처: GenRank.com ${a.e.slice(0,3).map(e=>`<a href="${GR}e/${encodeURIComponent(e[1])}">${esc(e[0])}</a>`).join(', ')}</p>`+(S.wind.length&&NIGHT!=='storm'?`<p>${nightName()} 이곳의 가장 센 돌풍은 ${Math.max(...S.wind)}m/s예요. ${n?'AI가 한 말과 견줘 보세요.':'AI에게 캠핑장만 물으면 이런 이야기는 잘 안 해요.'}</p>`:'')+Q(a.wq)+(a.q.length?`<h3>AI가 대신 한 말</h3>`+Q(a.q):'')+`<p class="src"><a href="${BASE}camp/${CAMP.id}/">${esc(CAMP.n)} 바닥과 AI 답변 모두 보기</a></p>`}
+  h=`<p class="fact">${n?`추천 답변 ${a.c}편 중 ${n}편이 말했어요`:`추천 답변 ${a.c}편 모두 말하지 않았어요`}</p><p class="src">이 숫자의 출처: GenRank.com ${a.e.slice(0,3).map(e=>`<a href="${GR}e/${encodeURIComponent(e[1])}">${esc(e[0])}</a>`).join(', ')}${a.in?`<br>추천이 나온 질문: ${a.in.map(q=>`<a href="${GR}q/${q[0]}">${esc(q[1])}</a> ${q[2]}편`).join(', ')}`:''}</p>`+(S.wind.length&&NIGHT!=='storm'?`<p>${nightName()} 이곳의 가장 센 돌풍은 ${Math.max(...S.wind)}m/s예요. ${n?'AI가 한 말과 견줘 보세요.':'AI에게 캠핑장만 물으면 이런 이야기는 잘 안 해요.'}</p>`:'')+Q(a.wq)+(a.q.length?`<h3>AI가 대신 한 말</h3>`+Q(a.q):'')+`<p class="src"><a href="${BASE}camp/${CAMP.id}/">${esc(CAMP.n)} 바닥과 AI 답변 모두 보기</a></p>`}
  else h=`<p class="fact">AI 캠핑장 추천 답변 ${m.answers}편 중 텐트 팩을 말한 답은 ${m.peg}편, 바람은 ${m.wind}편</p><p>${esc(CAMP.n)}의 추천 답변은 아직 연결하지 못했어요.</p><p class="src">${m.weeks[0]}~${m.weeks[1]} 주 측정 · 출처: <a href="${GR}c/places-campsites">GenRank.com 캠핑장</a></p>`;
- $('#ai').innerHTML=h}
+ /* AI가 빠뜨린 바닥과 바람을 넣어 다시 물을 말을 만들어 준다 */
+ const mx=S.wind.length?Math.max(...S.wind):0,ask=`${CAMP.n} ${KN[S.site]} 자리에 텐트를 치려고 해. ${NIGHT==='storm'?`최고 ${mx}m/s 돌풍이 부는 밤이라면`:`${+nightDate().slice(5,7)}월 ${+nightDate().slice(8)}일 밤 돌풍 예보가 최고 ${mx}m/s인데${S.w&&S.w.rain>=1?', 비나 눈 예보도 있어.':''}`} 어떤 팩을 몇 개 챙겨야 하는지, 바람이 더 세지면 어떻게 해야 하는지 알려 줘.`;
+ if(mx)h+=`<h3>AI에게 이렇게 다시 물어보세요</h3><p>캠핑장만 물으면 빠지는 바닥과 바람을 넣었어요.</p><blockquote id="re">${esc(ask)}</blockquote><div class="acts"><button type="button" id="recopy">질문 복사</button></div>`;
+ $('#ai').innerHTML=h;const b=$('#recopy');if(b)b.onclick=()=>copy(b,ask)}
 
 /* 캠핑장 찾기 */
 async function full(id){const y=DATA&&DATA.find(x=>x.id===id);if(y&&!y.c)return y;try{const r=await fetch(BASE+'camp/'+id+'/camp.json');if(r.ok)return await r.json()}catch{}return(await load()).find(x=>x.id===id)}

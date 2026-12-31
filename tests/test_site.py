@@ -57,7 +57,7 @@ for x in (S / "q").iterdir():
     for li in lis:
         if "번 추천" in li:
             assert 'href="https://www.genrank.com/ko-kr/e/' in li, f"{x.name}: 추천 횟수 옆에 GenRank 링크가 없음"
-# 페이지마다 설명이 다르고, 공유 그림이 실제로 있고, 질문 페이지끼리는 그림도 다르다
+# 페이지마다 설명이 다르고, 공유 그림이 실제로 있고 서로 다르다. 아직 그림을 안 만든 새 캠핑장만 바닥 그림을 함께 쓴다
 descs, ogs = {}, {}
 for p in pages:
     t = p.read_text(encoding="utf-8")
@@ -65,8 +65,25 @@ for p in pages:
     og = re.search('property="og:image" content="https://example.test/pack/(.*?)"', t)[1]
     assert descs.setdefault(ds, p) == p, f"설명 겹침: {p}, {descs[ds]}"
     assert (S / og).is_file(), f"{p}: 공유 그림 없음 {og}"
-    if p.parent.parent.name == "q":
-        assert ogs.setdefault(og, p) == p, f"질문 공유 그림 겹침: {p}"
+    if p.parent.parent.name != "camp" or (R / f"src/og/camp-{p.parent.name}.jpg").exists():
+        assert ogs.setdefault(og, p) == p, f"공유 그림 겹침: {p}"
+    if p.parent.parent.name in ("camp", "ground"):
+        assert "추천이 나온 질문" in t and "genrank.com/ko-kr/q/" in t, f"{p}: 추천이 나온 질문 링크가 없음"
+# 첫 화면에 실은 사실이 자료와 맞는지 다시 센다
+home, camp = (S / "index.html").read_text(encoding="utf-8"), {x["id"]: x for x in d["camps"]}
+zero = re.search(r'<ul class="zero">(.*?)</ul>', home, re.S)[1]
+for n, slug in re.findall(r'확인한 (\d+)곳.*?genrank\.com/ko-kr/q/([\w-]+)', zero):
+    g = [camp[i]["g"] for q in d["questions"] if q["s"] == slug for i, _ in q["c"] if camp[i]["g"]]
+    assert len(g) == int(n) and not any(x[0] or x[4] for x in g), f"{slug}: 바닥 수가 다름"
+assert sum(q["peg"] for q in d["questions"]) == d["peg"] and f'팩 이야기는 {d["peg"]}편' in home
+# 질문 페이지의 땅 단면은 그 질문의 답에 나온 캠핑장만 센다
+for q in d["questions"]:
+    f = S / "q" / q["s"] / "index.html"
+    if f.exists() and 'class="strata"' in f.read_text(encoding="utf-8"):
+        n = sum(1 for i, _ in q["c"] if camp[i]["g"])
+        cut = re.search(r'<div class="strata">.*?</div>\s*</div>|<div class="strata">.*', f.read_text(encoding="utf-8"), re.S)[0]
+        got = sum(map(int, re.findall(r"<small[^>]*>(\d+)곳</small>", cut)))
+        assert got == n, f"{q['s']}: 땅 단면 {got}곳, 바닥을 아는 곳 {n}곳"
 # pages.json에 적은 제목과 설명이 실제 페이지와 같다
 listed = json.loads((S / "pages.json").read_text(encoding="utf-8"))
 assert len(listed) == len(pages) and {x["title"] for x in listed} == {html.unescape(t) for t in titles}
@@ -82,6 +99,7 @@ assert list(n) == ["2026-01-01"] and n["2026-01-01"][:10] == list(range(21, 31))
 # 전국 밤 지도: 첫 화면에 적은 수와 지도에 세운 텐트 수가 같다
 m = json.loads((S / "map.json").read_text(encoding="utf-8"))
 known = [x for x in d["camps"] if "ai" in x and x["g"]]
+assert all(c[10] in {q["s"] for q in d["questions"]} for c in m["c"]), "지도 텐트에 질문 주소가 없음"
 assert len(m["c"]) == len(known) and f"{len(known)}곳 중" in (S / "index.html").read_text(encoding="utf-8"), (len(m["c"]), len(known))
 assert all(0 <= v <= 1810 for v in m["d"]) and all(c[7] for c in m["c"]), "지도 자리나 GenRank 주소가 빠짐"
 subprocess.run([sys.executable, str(R / "scripts/build.py")], check=True, capture_output=True)

@@ -37,16 +37,18 @@ function draw(g,W,H,q,now,top=0,dt=0){const f=fit(W,H,top),t=Math.max(5,f.s*19);
  if(top)dots(g,f);else{if(!land){land=document.createElement('canvas');land.width=cvs.width;land.height=cvs.height;const l=land.getContext('2d');l.scale(cvs.width/W,cvs.height/H);dots(l,f)}g.drawImage(land,0,0,W,H)}
  if(dt)streams(g,f,q,dt,W>420?300:220);
  const L=[...C].sort((a,b)=>a.my-b.my);g.globalCompositeOperation='lighter';
- for(const x of L){const d=x.f||0;if(!x.v||x.v.s==='no'||d>.98)continue;const R=t*3.3*(1-d)*(now?1+.05*Math.sin(now*.004+x.mx):1);g.drawImage(lamp,f.x+x.mx*f.s-R,f.y+x.my*f.s-R,R*2,R*2)}
+ for(const x of L){const d=x.f||0;if(x.v&&x.v.s==='no'||d>.98)continue;const R=t*2.7*(1-d)*(now?1+.05*Math.sin(now*.004+x.mx):1);g.drawImage(lamp,f.x+x.mx*f.s-R,f.y+x.my*f.s-R,R*2,R*2)}
  g.globalCompositeOperation='source-over';
  for(const x of L){const X=f.x+x.mx*f.s,Y=f.y+x.my*f.s,d=x.f||0;g.save();g.translate(X,Y);g.beginPath();
   if(x.v&&x.v.s==='no'){g.moveTo(-t*.7,t*.4);g.lineTo(t*.7,t*.4);g.lineWidth=Math.max(1.2,t*.2);g.strokeStyle='#8f7458';g.stroke()}
-  else{const e=t*(1+d*.3);g.moveTo(-e*.85,e*.55);g.lineTo(d*e*.8,-e*(.95-d*.85));g.lineTo(e*.85,e*.55);g.closePath();g.lineWidth=1.2;g.strokeStyle='#10191a';g.stroke();g.fillStyle=!x.v?'#6d7f78':d>.02?'#f0603a':'#ffc65a';g.fill();
-   if(x.v&&d<=.02){g.beginPath();g.moveTo(-t*.24,t*.55);g.lineTo(0,-t*.2);g.lineTo(t*.24,t*.55);g.closePath();g.fillStyle='#fff4cf';g.fill()}
+  else{const e=t*(1+d*.3);g.moveTo(-e*.85,e*.55);g.lineTo(d*e*.8,-e*(.95-d*.85));g.lineTo(e*.85,e*.55);g.closePath();g.lineWidth=1.2;g.strokeStyle='#10191a';g.stroke();g.fillStyle=d>.02?'#f0603a':'#ffc65a';g.fill();
+   if(d<=.02){g.beginPath();g.moveTo(-t*.24,t*.55);g.lineTo(0,-t*.2);g.lineTo(t*.24,t*.55);g.closePath();g.fillStyle='#fff4cf';g.fill()}
    if(d>.02&&d<.93&&now){g.beginPath();g.arc(0,0,t*(1+d*2.6),0,7);g.strokeStyle='#ff8a5c';g.globalAlpha=1-d;g.lineWidth=2;g.stroke()}}
   g.restore()}
  if(pick&&C.includes(pick)){const X=f.x+pick.mx*f.s,Y=f.y+pick.my*f.s;g.beginPath();g.arc(X,Y,t*1.8,0,7);g.lineWidth=2;g.strokeStyle='#fff8e6';g.stroke();
   g.font='700 14px "IBM Plex Sans KR","Malgun Gothic",sans-serif';const m=g.measureText(pick.n).width/2+4;g.textAlign='center';g.lineJoin='round';g.lineWidth=5;g.strokeStyle='#10191a';const tx=Math.max(m,Math.min(W-m,X)),ty=Y-t*1.8-8;g.strokeText(pick.n,tx,ty);g.fillStyle='#fff8e6';g.fillText(pick.n,tx,ty);g.textAlign='left'}}
+/* 땅 단면마다 그 바닥의 캠핑장이 아침까지 몇 곳 버티는지 */
+function soils(){document.querySelectorAll('.cuts a').forEach(a=>{const L=C.filter(x=>x.k===KINDS[a.dataset.k]),n=L.filter(x=>x.v&&x.v.s==='ok').length;if(L.length)a.querySelector('small').innerHTML=`<i>${L.length}곳 중</i> <i>${n}곳 버팀</i>`})}
 const nightLabel=()=>$('#fnight').selectedOptions[0].textContent;
 function words(){const q=Math.round(p),out=C.filter(x=>x.v&&x.v.s==='out'),no=C.filter(x=>x.v&&x.v.s==='no').length,n=out.filter(x=>x.v.i<=q).length,ok=C.filter(x=>x.v&&x.v.s==='ok').length,all=C.filter(x=>x.v).length,on=full();
  $('#mclock').textContent=clock(HOURS[q]);slide.value=q;slide.setAttribute('aria-valuetext',`${clock(HOURS[q])}, ${n}곳에서 뽑힘`);slide.style.setProperty('--p',p/9*100+'%');
@@ -67,24 +69,35 @@ function week(){const peg=pegNow(),W='일월화수목금토',L=[-1,0,1,2,3,4,5].
  $('#mbars').querySelectorAll('button').forEach(b=>b.onclick=()=>{const s=$('#fnight');s.value=b.dataset.n;s.dispatchEvent(new Event('change'))})}
 function show(x){pick=x;card.hidden=!x;if(!x)return;const mx=x.w?Math.max(...x.w.g):0;
  const t=!x.v?'예보를 받는 중이에요':x.v.s==='out'?`${clock(HOURS[x.v.i])}에 뽑혀요. 최고 돌풍 ${mx}m/s`:x.v.s==='no'?`판자 바닥이라 V팩은 안 박혀요. 최고 돌풍 ${mx}m/s`:`아침까지 버텨요. 최고 돌풍 ${mx}m/s`;
- card.innerHTML=`<p class="mn"><b>${esc(x.n)}</b><span>${esc(x.r)}, ${KN[x.k]} 바닥</span></p><p class="mv">${t}</p><p><a class="go2" href="${BASE}?${new URLSearchParams({camp:x.id,ground:x.k,date:nightDate()})}">이 바닥에 팩 박아 보기</a><a class="gl" href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(x.e)}">AI 답변 ${x.c}편에서 추천, GenRank.com에서 보기</a></p>`}
+ card.innerHTML=`<p class="mn"><b>${esc(x.n)}</b><span>${esc(x.r)}, ${KN[x.k]} 바닥</span></p><p class="mv">${t}</p><p><a class="go2" href="${BASE}?${new URLSearchParams({camp:x.id,ground:x.k,date:nightDate()})}">이 바닥에 팩 박아 보기</a><a class="gl" href="https://www.genrank.com/ko-kr/e/${encodeURIComponent(x.e)}">AI 답변 ${x.c}편에서 추천, GenRank.com에서 보기</a></p><p class="from">추천이 나온 질문: <a href="https://www.genrank.com/ko-kr/q/${x.q}">${esc(x.qt)}</a></p>`}
 const worst=()=>C.filter(x=>x.w).sort((a,b)=>(b.v.s==='out')-(a.v.s==='out')||Math.max(...b.w.g)-Math.max(...a.w.g)||b.c-a.c)[0];
-function play(){judge();week();ended=false;for(const x of C)x.f=0;if(!full()){p=0;playing=false;words();return}
+/* 밤을 소리로 듣기: 바람 소리는 그 시각 전국 돌풍의 평균만큼 커지고, 팩이 뽑힐 때마다 쇳소리가 난다.
+   북쪽 캠핑장은 높은 음, 남쪽은 낮은 음. 한꺼번에 뽑히면 차례로 울리고, 많을수록 빨라진다. */
+const NOTES=[1319,1175,988,880,784,659,587,494,440,392];let sound=false,air=null,queue=[],ring=0;
+function breeze(){audio();if(!ac)return;if(ac.state==='suspended')ac.resume();if(air)return;const b=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=.97*v+(Math.random()*2-1)*.09;d[i]=v}
+ const n=ac.createBufferSource(),f=ac.createBiquadFilter();air=ac.createGain();air.gain.value=0;n.buffer=b;n.loop=true;f.type='lowpass';f.frequency.value=500;air.f=f;n.connect(f).connect(air).connect(ac.destination);n.start()}
+function hear(now){if(!air)return;const L=C.filter(x=>x.w),q=Math.min(9,p),m=L.length?L.reduce((s,x)=>s+at(x.w.g,q),0)/L.length:0,on=sound&&playing;
+ air.gain.setTargetAtTime(on?Math.min(.9,m*.045):0,ac.currentTime,.25);air.f.frequency.setTargetAtTime(250+m*55,ac.currentTime,.3);
+ for(const x of C){const d=fell(x,p)&&x.v.s==='out';if(d&&!x.rung&&on)queue.push(x);x.rung=d}
+ if(!on)queue=[];else if(queue.length&&now-ring>Math.max(28,170-queue.length*5)){ring=now;const x=queue.splice(Math.floor(Math.random()*queue.length),1)[0];clink(NOTES[Math.max(0,Math.min(9,Math.floor(x.my/181)))],.09,.5)}}
+$('#msnd').onclick=e=>{sound=!sound;e.target.setAttribute('aria-pressed',sound);e.target.textContent=sound?'소리 끄기':'이 밤을 소리로 듣기';if(sound){muted=false;breeze();if(!playing)play()}};
+function play(){judge();week();if(full())soils();ended=false;for(const x of C){x.f=0;x.rung=false}queue=[];if(!full()){p=0;playing=false;words();return}
  p=calm?9:0;playing=!calm;$('#mplay').textContent='멈추기';if(calm)end();words();if(calm)paint(0)}
 function end(){playing=false;ended=true;$('#mplay').textContent='밤 다시 보기';if(!pick)show(worst());else show(pick)}
 function size(){const r=cvs.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!r.width)return;w=r.width;h=r.height;cvs.width=w*d;cvs.height=h*d;land=null;dust.forEach(x=>x.l=0);g.setTransform(d,0,0,d,0,0);if(calm&&D)paint(0)}
 function paint(now,dt=0){g.clearRect(0,0,w,h);for(const x of C){const to=fell(x,p)?1:0;x.f=now?(x.f||0)+(to-(x.f||0))*.14:to}draw(g,w,h,p,now,0,dt)}
 function loop(now){requestAnimationFrame(loop);if(!D||!seen||document.body.dataset.view==='play')return;if(!w){size();return}
+ hear(now);
  const dt=Math.min(60,now-last);last=now;if(playing){const a=Math.round(p);p=Math.min(9,p+dt/900);if(Math.round(p)!==a)words();if(p>=9)end()}
  if(playing)slide.style.setProperty('--p',p/9*100+'%');if(!calm)paint(now,dt)}
-async function load(){down=false;words();try{if(!D){const j=await grab('map.json');C=j.c.map(a=>({id:a[0],n:a[1],r:a[2],y:a[3],x:a[4],k:KINDS[a[5]],c:a[6],e:a[7],mx:a[8],my:a[9]}));
+async function load(){down=false;words();try{if(!D){const j=await grab('map.json');C=j.c.map(a=>({id:a[0],n:a[1],r:a[2],y:a[3],x:a[4],k:KINDS[a[5]],c:a[6],e:a[7],mx:a[8],my:a[9],q:a[10],qt:a[11]}));
    D=j.d;size();words()}
   await getWinds(C)}catch{down=true}play()}
 cvs.onclick=e=>{if(!C.length)return;const r=cvs.getBoundingClientRect(),f=fit(w,h),X=(e.clientX-r.left-f.x)/f.s,Y=(e.clientY-r.top-f.y)/f.s;const b=C.map(x=>[(x.mx-X)**2+(x.my-Y)**2,x]).sort((a,b)=>a[0]-b[0])[0];if(Math.sqrt(b[0])*f.s<30){show(b[1]);if(calm)paint(0);card.scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'})}};
 $('#mplay').onclick=()=>{if(playing){playing=false;$('#mplay').textContent='이어 보기'}else if(ended||p>=9)play();else{playing=true;$('#mplay').textContent='멈추기'}};
 slide.oninput=()=>{playing=false;p=+slide.value;ended=p>=9;$('#mplay').textContent=ended?'밤 다시 보기':'이어 보기';words();if(calm)paint(0)};
 $('#fnight').addEventListener('change',()=>{pick=null;card.hidden=true;play()});
-document.querySelectorAll('[name=fpeg]').forEach(r=>r.addEventListener('change',()=>{$('#fpname').textContent=pegNow()==='v'?'기본 팩으로':'맞는 팩으로';judge();week();words();if(pick)show(pick);if(calm)paint(0)}));
+document.querySelectorAll('[name=fpeg]').forEach(r=>r.addEventListener('change',()=>{$('#fpname').textContent=pegNow()==='v'?'기본 팩으로':'맞는 팩으로';judge();week();if(full())soils();words();if(pick)show(pick);if(calm)paint(0)}));
 /* 지도 한 장을 그림으로 만들어 보낸다 */
 $('#mshare').onclick=async e=>{const b=e.target,keep=b.textContent,k=document.createElement('canvas'),q=k.getContext('2d'),F='"Black Han Sans","Malgun Gothic",sans-serif',ok=C.filter(x=>x.v&&x.v.s==='ok').length,all=C.filter(x=>x.v).length;if(!full())return;
  k.width=1080;k.height=1350;q.fillStyle='#16211c';q.fillRect(0,0,1080,1350);const fs=C.map(x=>x.f),pk=pick;C.forEach(x=>x.f=fell(x,9)?1:0);pick=null;draw(q,1080,1290,7,0,250);C.forEach((x,i)=>x.f=fs[i]);pick=pk;

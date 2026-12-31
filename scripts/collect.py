@@ -18,6 +18,10 @@ ROOT = c.ROOT
 REAL_WIND = re.compile(r"강풍|돌풍|방풍|해풍 대비|바람이?\s?(다소\s?|매우\s?|더\s?)?(강|세|거세|거셀|매서)|바람\s?(대비|주의|세기)|바람을?\s?대비")
 REAL_PEG = re.compile(r"(?<![가-힣])팩(을|과|이나|\s?고정)|단조\s?팩|데크\s?팩|팩\s?다운|텐트\s?(팩|고정)|스트링|말뚝")
 
+# 답변이 대신 무슨 이야기를 하는지. 그 낱말이 나온 답변 수를 센다
+TALK = {"예약": re.compile("예약"), "아이와 놀이": re.compile(r"아이(?!디|템|스|콘)|놀이|키즈"),
+        "반려견": re.compile("애견|반려"), "전망과 풍경": re.compile(r"전망|경치|풍경|(?<![리터])뷰(?!티)|일몰|일출|노을|야경")}
+
 
 def clean(s):
     s = re.sub(r"\(\[[^\]]*\]\([^)]*\)\)", "", s)
@@ -191,6 +195,7 @@ def main():
     data = {"weeks": [weeks[0], weeks[-1]], "answers": len(ans), "models": models,
             "wind": sum(bool(REAL_WIND.search(a["response_text"])) for a in ans),
             "peg": sum(bool(REAL_PEG.search(a["response_text"])) for a in ans),
+            "talk": {k: sum(bool(p.search(a["response_text"])) for a in ans) for k, p in TALK.items()},
             "windQuotes": said_wind(ans, 6),
             "questions": questions(ans, asked, said, {x["id"] for x in camps}), "camps": camps}
     (ROOT / "data" / "pack.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
